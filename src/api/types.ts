@@ -22,6 +22,7 @@ export type ErrorCode =
   | 'RECIPIENT_NOT_FOUND'
   | 'SAME_WALLET'
   | 'CURRENCY_MISMATCH'
+  | 'RATE_LIMITED'
   | 'INTERNAL_ERROR';
 
 export interface ApiErrorResponse {

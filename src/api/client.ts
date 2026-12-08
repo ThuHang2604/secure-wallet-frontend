@@ -14,15 +14,19 @@ export function getApiBaseUrl(): string {
 
 type TokenGetter = () => string | null;
 type UnauthenticatedHandler = () => void;
+type RefreshHandler = (tokenAtRequest: string | null) => Promise<boolean>;
 
 let tokenGetter: TokenGetter = () => null;
 let unauthenticatedHandler: UnauthenticatedHandler | null = null;
+let refreshHandler: RefreshHandler | null = null;
 
 export function configureApiClientAuth(options: {
   getToken: TokenGetter;
+  refreshSession: RefreshHandler;
   onUnauthenticated: UnauthenticatedHandler;
 }): void {
   tokenGetter = options.getToken;
+  refreshHandler = options.refreshSession;
   unauthenticatedHandler = options.onUnauthenticated;
 }
 
@@ -31,6 +35,8 @@ export interface RequestOptions {
   body?: unknown;
   headers?: Record<string, string>;
   skipAuth?: boolean;
+  skipRefresh?: boolean;
+  credentials?: RequestCredentials;
   timeoutMs?: number;
   signal?: AbortSignal;
 }
@@ -67,81 +73,97 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     body,
     headers = {},
     skipAuth = false,
+    skipRefresh = false,
+    credentials = 'omit',
     timeoutMs = DEFAULT_TIMEOUT_MS,
     signal: externalSignal,
   } = options;
 
-  const controller = new AbortController();
-  let timedOut = false;
-
-  const onExternalAbort = () => controller.abort();
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      controller.abort();
-    } else {
-      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
-    }
-  }
-
-  const timeoutId = globalThis.setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, timeoutMs);
-
-  const requestHeaders: Record<string, string> = {
-    Accept: 'application/json, text/plain;q=0.9',
-    ...headers,
-  };
-
-  if (body !== undefined) {
-    requestHeaders['Content-Type'] = 'application/json';
-  }
-
-  if (!skipAuth) {
-    const token = tokenGetter();
-    if (token) {
-      requestHeaders.Authorization = `Bearer ${token}`;
-    }
-  }
-
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const url = `${getApiBaseUrl()}${normalizedPath}`;
 
-  try {
-    const response = await fetch(url, {
-      method,
-      headers: requestHeaders,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
+  const request = async (mayRefresh: boolean): Promise<T> => {
+    const controller = new AbortController();
+    let timedOut = false;
 
-    const parsedBody = await parseResponseBody(response);
-
-    if (!response.ok) {
-      const apiError = normalizeBackendError(parsedBody, response.status);
-      if (apiError.status === 401 && apiError.code === 'UNAUTHENTICATED') {
-        unauthenticatedHandler?.();
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort();
+      } else {
+        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
       }
-      throw apiError;
     }
 
-    return parsedBody as T;
-  } catch (error) {
-    if (error instanceof ApiError) {
-      throw error;
+    const timeoutId = globalThis.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+
+    const requestHeaders: Record<string, string> = {
+      Accept: 'application/json, text/plain;q=0.9',
+      ...headers,
+    };
+
+    if (body !== undefined) {
+      requestHeaders['Content-Type'] = 'application/json';
     }
 
-    if (timedOut) {
-      throw new ApiError({ code: 'TIMEOUT_ERROR', status: 0, path: normalizedPath });
+    const tokenAtRequest = skipAuth ? null : tokenGetter();
+    if (tokenAtRequest) {
+      requestHeaders.Authorization = `Bearer ${tokenAtRequest}`;
     }
 
-    if (error instanceof DOMException && error.name === 'AbortError') {
-      throw error;
-    }
+    try {
+      const response = await fetch(url, {
+        method,
+        headers: requestHeaders,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        credentials,
+        signal: controller.signal,
+      });
 
-    throw new ApiError({ code: 'NETWORK_ERROR', status: 0, path: normalizedPath });
-  } finally {
-    globalThis.clearTimeout(timeoutId);
-    externalSignal?.removeEventListener('abort', onExternalAbort);
-  }
+      const parsedBody = await parseResponseBody(response);
+
+      if (!response.ok) {
+        const retryAfterHeader = response.headers.get('Retry-After');
+        const retryAfterSeconds =
+          retryAfterHeader && /^\d+$/.test(retryAfterHeader) ? Number(retryAfterHeader) : undefined;
+        const apiError = normalizeBackendError(parsedBody, response.status, retryAfterSeconds);
+
+        if (apiError.status === 401 && apiError.code === 'UNAUTHENTICATED' && !skipRefresh) {
+          if (mayRefresh && refreshHandler) {
+            const refreshed = await refreshHandler(tokenAtRequest);
+            if (refreshed) {
+              return await request(false);
+            }
+          }
+          unauthenticatedHandler?.();
+        }
+
+        throw apiError;
+      }
+
+      return parsedBody as T;
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+
+      if (timedOut) {
+        throw new ApiError({ code: 'TIMEOUT_ERROR', status: 0, path: normalizedPath });
+      }
+
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        throw error;
+      }
+
+      throw new ApiError({ code: 'NETWORK_ERROR', status: 0, path: normalizedPath });
+    } finally {
+      globalThis.clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+    }
+  };
+
+  return request(true);
 }

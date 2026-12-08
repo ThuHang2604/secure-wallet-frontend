@@ -21,7 +21,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const state = (location.state ?? {}) as LoginLocationState;
-  const { sessionExpired } = useAuth();
+  const { sessionExpired, logoutError } = useAuth();
 
   const loginMutation = useLoginMutation();
 
@@ -71,6 +71,8 @@ export function LoginPage() {
           {(sessionExpired || state.sessionExpired) && !loginMutation.isError ? (
             <Alert variant="info">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</Alert>
           ) : null}
+
+          {logoutError ? <Alert variant="error">{logoutError}</Alert> : null}
 
           {loginMutation.isError ? (
             <Alert variant="error">{getErrorMessage(loginMutation.error)}</Alert>

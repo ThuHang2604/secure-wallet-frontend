@@ -58,6 +58,14 @@ function createJsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function createRefreshSessionResponse(): Response {
+  return createJsonResponse({
+    token: 'transfer-jwt-token',
+    username: 'alice',
+    email: 'alice@example.com',
+  });
+}
+
 const WALLET_FIXTURE = {
   id: '550e8400-e29b-41d4-a716-446655440000',
   balance: '1500000',
@@ -79,6 +87,7 @@ describe('TransferPage', () => {
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshSessionResponse())
       .mockResolvedValueOnce(createJsonResponse([WALLET_FIXTURE]))
       .mockResolvedValueOnce(
         createJsonResponse({
@@ -140,7 +149,7 @@ describe('TransferPage', () => {
     expect(amountInput).toHaveValue('');
     expect(noteInput).toHaveValue('');
 
-    const [firstUrl, firstInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
+    const [firstUrl, firstInit] = fetchSpy.mock.calls[2] as [string, RequestInit];
     expect(firstUrl).toBe('http://localhost:8080/api/transfers');
     expect(firstInit.method).toBe('POST');
     expect(firstInit.body).toBe(
@@ -161,7 +170,7 @@ describe('TransferPage', () => {
     await user.click(screen.getByRole('button', { name: 'Chuyển tiền' }));
 
     expect(await screen.findByText('TXSECOND0002')).toBeInTheDocument();
-    const [, secondInit] = fetchSpy.mock.calls[3] as [string, RequestInit];
+    const [, secondInit] = fetchSpy.mock.calls[4] as [string, RequestInit];
     expect((secondInit.headers as Record<string, string>)['Idempotency-Key']).toBe(
       '22222222-2222-4222-8222-222222222222',
     );
@@ -180,6 +189,7 @@ describe('TransferPage', () => {
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshSessionResponse())
       .mockResolvedValueOnce(createJsonResponse([WALLET_FIXTURE]))
       .mockReturnValueOnce(pendingTransfer)
       .mockResolvedValueOnce(
@@ -210,7 +220,7 @@ describe('TransferPage', () => {
     expect(pendingButton).toBeDisabled();
     await user.click(pendingButton);
 
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
 
     resolvePendingTransfer(
       createJsonResponse(
@@ -235,11 +245,11 @@ describe('TransferPage', () => {
 
     expect(await screen.findByText('TXRETRYOK')).toBeInTheDocument();
 
-    const firstHeaders = (fetchSpy.mock.calls[1] as [string, RequestInit])[1].headers as Record<
+    const firstHeaders = (fetchSpy.mock.calls[2] as [string, RequestInit])[1].headers as Record<
       string,
       string
     >;
-    const retryHeaders = (fetchSpy.mock.calls[2] as [string, RequestInit])[1].headers as Record<
+    const retryHeaders = (fetchSpy.mock.calls[3] as [string, RequestInit])[1].headers as Record<
       string,
       string
     >;
@@ -251,6 +261,7 @@ describe('TransferPage', () => {
     const user = userEvent.setup();
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshSessionResponse())
       .mockResolvedValueOnce(createJsonResponse([WALLET_FIXTURE]));
 
     renderTransferRoute();
@@ -261,7 +272,7 @@ describe('TransferPage', () => {
     await user.click(screen.getByRole('button', { name: 'Chuyển tiền' }));
 
     expect(screen.getByText('Ghi chú không được vượt quá 200 ký tự.')).toBeInTheDocument();
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 
   it.each<{
@@ -316,6 +327,7 @@ describe('TransferPage', () => {
     async ({ code, status, expectedVietnamese }) => {
       const user = userEvent.setup();
       vi.spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(createRefreshSessionResponse())
         .mockResolvedValueOnce(createJsonResponse([WALLET_FIXTURE]))
         .mockResolvedValueOnce(
           createJsonResponse(
