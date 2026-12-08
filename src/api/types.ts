@@ -14,6 +14,14 @@ export type ErrorCode =
   | 'NOT_ACCEPTABLE'
   | 'CONFLICT'
   | 'UNSUPPORTED_MEDIA_TYPE'
+  | 'IDEMPOTENCY_CONFLICT'
+  | 'WALLET_LOCKED'
+  | 'LIMIT_EXCEEDED'
+  | 'DAILY_LIMIT_EXCEEDED'
+  | 'INSUFFICIENT_FUNDS'
+  | 'RECIPIENT_NOT_FOUND'
+  | 'SAME_WALLET'
+  | 'CURRENCY_MISMATCH'
   | 'INTERNAL_ERROR';
 
 export interface ApiErrorResponse {
@@ -58,4 +66,25 @@ export interface WalletResponse {
   currency: WalletCurrency;
   id: string;
   status: WalletStatus;
+}
+
+export interface TopUpRequest {
+  amount: string;
+}
+
+export interface TransferRequest {
+  amount: string;
+  fromWalletId: string;
+  note?: string;
+  toUsername: string;
+}
+
+export type TransactionStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'REVERSED';
+
+export interface TransactionResponse {
+  amount: string;
+  balanceAfter: string;
+  reference: string;
+  status: TransactionStatus;
+  transactionId: string;
 }

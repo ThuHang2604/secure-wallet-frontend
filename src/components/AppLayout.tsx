@@ -30,6 +30,12 @@ export function AppLayout() {
               >
                 Ví của tôi
               </NavLink>
+              <NavLink
+                to="/transfer"
+                className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`.trim()}
+              >
+                Chuyển tiền
+              </NavLink>
             </nav>
           </div>
 
