@@ -53,6 +53,19 @@ function createJsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function mockFetchResponses(...responses: Response[]) {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch');
+  fetchSpy.mockResolvedValueOnce(
+    createJsonResponse({
+      token: 'history-jwt-token',
+      username: 'alice',
+      email: 'alice@example.com',
+    }),
+  );
+  responses.forEach((response) => fetchSpy.mockResolvedValueOnce(response));
+  return fetchSpy;
+}
+
 const TRANSACTION_FIXTURE = {
   id: '550e8400-e29b-41d4-a716-446655440000',
   amount: '150000',
@@ -82,9 +95,7 @@ describe('HistoryPage', () => {
   });
 
   it('renders transaction rows with formatted amount, direction, counterparty and plain-text note', async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(createJsonResponse(createTransactionPage()));
+    const fetchSpy = mockFetchResponses(createJsonResponse(createTransactionPage()));
 
     renderHistoryRoute();
 
@@ -98,16 +109,19 @@ describe('HistoryPage', () => {
       'href',
       `/history/${TRANSACTION_FIXTURE.id}`,
     );
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(fetchSpy.mock.calls[0][0]).toBe('http://localhost:8080/api/transactions?page=0&size=20');
+    const transactionRequests = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).includes('/api/transactions'),
+    );
+    expect(transactionRequests).toHaveLength(1);
+    expect(transactionRequests[0][0]).toBe('http://localhost:8080/api/transactions?page=0&size=20');
   });
 
   it('updates the request when the type filter changes and restarts at page zero', async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(createJsonResponse(createTransactionPage([], 1, 2)))
-      .mockResolvedValueOnce(createJsonResponse(createTransactionPage([], 0, 1)));
+    const fetchSpy = mockFetchResponses(
+      createJsonResponse(createTransactionPage([], 1, 2)),
+      createJsonResponse(createTransactionPage([], 0, 1)),
+    );
 
     renderHistoryRoute();
 
@@ -115,26 +129,27 @@ describe('HistoryPage', () => {
     await user.selectOptions(screen.getByLabelText('Loại giao dịch'), 'TOP_UP');
 
     await screen.findByText('Chưa có giao dịch nào.');
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
-    expect(fetchSpy.mock.calls[1][0]).toBe(
+    const transactionRequests = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).includes('/api/transactions'),
+    );
+    expect(transactionRequests).toHaveLength(2);
+    expect(transactionRequests[1][0]).toBe(
       'http://localhost:8080/api/transactions?page=0&size=20&type=TOP_UP',
     );
   });
 
   it('requests the next server page and uses totalPages to disable paging controls', async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(createJsonResponse(createTransactionPage([TRANSACTION_FIXTURE], 0, 2)))
-      .mockResolvedValueOnce(
-        createJsonResponse(
-          createTransactionPage(
-            [{ ...TRANSACTION_FIXTURE, id: '660e8400-e29b-41d4-a716-446655440111' }],
-            1,
-            2,
-          ),
+    const fetchSpy = mockFetchResponses(
+      createJsonResponse(createTransactionPage([TRANSACTION_FIXTURE], 0, 2)),
+      createJsonResponse(
+        createTransactionPage(
+          [{ ...TRANSACTION_FIXTURE, id: '660e8400-e29b-41d4-a716-446655440111' }],
+          1,
+          2,
         ),
-      );
+      ),
+    );
 
     renderHistoryRoute();
 
@@ -144,12 +159,15 @@ describe('HistoryPage', () => {
 
     expect(await screen.findByText('Trang 2 / 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Trang sau' })).toBeDisabled();
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
-    expect(fetchSpy.mock.calls[1][0]).toBe('http://localhost:8080/api/transactions?page=1&size=20');
+    const transactionRequests = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).includes('/api/transactions'),
+    );
+    expect(transactionRequests).toHaveLength(2);
+    expect(transactionRequests[1][0]).toBe('http://localhost:8080/api/transactions?page=1&size=20');
   });
 
   it('renders the transaction detail fields', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(createJsonResponse(TRANSACTION_FIXTURE));
+    mockFetchResponses(createJsonResponse(TRANSACTION_FIXTURE));
 
     renderHistoryRoute([`/history/${TRANSACTION_FIXTURE.id}`]);
 
@@ -161,7 +179,7 @@ describe('HistoryPage', () => {
   });
 
   it('shows the specific not-found message for an unknown transaction', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+    mockFetchResponses(
       createJsonResponse(
         {
           timestamp: '2026-12-08T10:00:00Z',
