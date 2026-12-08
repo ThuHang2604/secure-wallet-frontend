@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../components/AppLayout';
 import { DashboardPage } from '../pages/DashboardPage';
 import { LoginPage } from '../pages/LoginPage';
+import { ProfilePage } from '../pages/ProfilePage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { TransferPage } from '../pages/TransferPage';
 import { WalletPage } from '../pages/WalletPage';
@@ -23,6 +24,7 @@ export function AppRoutes() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/wallet" element={<WalletPage />} />
           <Route path="/transfer" element={<TransferPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
         </Route>
       </Route>
 
