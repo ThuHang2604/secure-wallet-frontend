@@ -1,0 +1,147 @@
+import { ApiError, normalizeBackendError } from './errors';
+
+const DEFAULT_API_BASE_URL = 'http://localhost:8080';
+const DEFAULT_TIMEOUT_MS = 10_000;
+
+export function getApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_BASE_URL;
+  const baseUrl =
+    typeof configured === 'string' && configured.trim().length > 0
+      ? configured.trim()
+      : DEFAULT_API_BASE_URL;
+  return baseUrl.replace(/\/+$/, '');
+}
+
+type TokenGetter = () => string | null;
+type UnauthenticatedHandler = () => void;
+
+let tokenGetter: TokenGetter = () => null;
+let unauthenticatedHandler: UnauthenticatedHandler | null = null;
+
+export function configureApiClientAuth(options: {
+  getToken: TokenGetter;
+  onUnauthenticated: UnauthenticatedHandler;
+}): void {
+  tokenGetter = options.getToken;
+  unauthenticatedHandler = options.onUnauthenticated;
+}
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  headers?: Record<string, string>;
+  skipAuth?: boolean;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+async function parseResponseBody(response: Response): Promise<unknown> {
+  if (response.status === 204) {
+    return undefined;
+  }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  const text = await response.text();
+  if (!text) {
+    return undefined;
+  }
+
+  if (contentType.includes('application/json') || contentType.includes('+json')) {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return undefined;
+    }
+  }
+
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const {
+    method = 'GET',
+    body,
+    headers = {},
+    skipAuth = false,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    signal: externalSignal,
+  } = options;
+
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const timeoutId = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const requestHeaders: Record<string, string> = {
+    Accept: 'application/json, text/plain;q=0.9',
+    ...headers,
+  };
+
+  if (body !== undefined) {
+    requestHeaders['Content-Type'] = 'application/json';
+  }
+
+  if (!skipAuth) {
+    const token = tokenGetter();
+    if (token) {
+      requestHeaders.Authorization = `Bearer ${token}`;
+    }
+  }
+
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const url = `${getApiBaseUrl()}${normalizedPath}`;
+
+  try {
+    const response = await fetch(url, {
+      method,
+      headers: requestHeaders,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+
+    const parsedBody = await parseResponseBody(response);
+
+    if (!response.ok) {
+      const apiError = normalizeBackendError(parsedBody, response.status);
+      if (apiError.status === 401 && apiError.code === 'UNAUTHENTICATED') {
+        unauthenticatedHandler?.();
+      }
+      throw apiError;
+    }
+
+    return parsedBody as T;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+
+    if (timedOut) {
+      throw new ApiError({ code: 'TIMEOUT_ERROR', status: 0, path: normalizedPath });
+    }
+
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw error;
+    }
+
+    throw new ApiError({ code: 'NETWORK_ERROR', status: 0, path: normalizedPath });
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  }
+}

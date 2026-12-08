@@ -1,0 +1,219 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { AuthProvider } from './AuthContext';
+import { getAccessToken } from './tokenStore';
+
+function renderApp(initialEntries: string[] = ['/login']) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={initialEntries}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function createJsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+}
+
+describe('LoginPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('shows loading state and disables submit while login request is pending', async () => {
+    const user = userEvent.setup();
+    let resolveLogin!: (response: Response) => void;
+    const pendingFetch = new Promise<Response>((resolve) => {
+      resolveLogin = resolve;
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pendingFetch);
+
+    renderApp(['/login']);
+
+    await user.type(screen.getByLabelText('Email'), 'alice@example.com');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'StrongPass123');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    const loadingButton = screen.getByRole('button', { name: 'Đang đăng nhập...' });
+    expect(loadingButton).toBeDisabled();
+    expect(screen.getByLabelText('Email')).toBeDisabled();
+    expect(screen.getByLabelText('Mật khẩu')).toBeDisabled();
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [requestUrl, requestInit] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(requestUrl).toBe('http://localhost:8080/api/auth/login');
+    expect(requestInit.method).toBe('POST');
+    expect(requestInit.headers).not.toHaveProperty('Authorization');
+
+    resolveLogin(
+      createJsonResponse({
+        token: 'jwt-token-123',
+        username: 'alice',
+        email: 'alice@example.com',
+      }),
+    );
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      createJsonResponse({
+        username: 'alice',
+        email: 'alice@example.com',
+        role: 'USER',
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Tổng quan tài khoản' })).toBeInTheDocument();
+    });
+  });
+
+  it('displays mapped Vietnamese error message and never raw backend message on failure', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      createJsonResponse(
+        {
+          timestamp: '2026-12-08T09:00:00Z',
+          status: 401,
+          code: 'INVALID_CREDENTIALS',
+          message: 'Bad credentials raw backend text',
+          path: '/api/auth/login',
+          requestId: 'req-401',
+        },
+        401,
+      ),
+    );
+
+    renderApp(['/login']);
+
+    await user.type(screen.getByLabelText('Email'), 'alice@example.com');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'WrongPassword123');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị vô hiệu hóa.',
+    );
+    expect(alert).not.toHaveTextContent('Bad credentials raw backend text');
+    expect(getAccessToken()).toBeNull();
+  });
+
+  it('validates email and password client-side before sending request', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    renderApp(['/login']);
+
+    await user.type(screen.getByLabelText('Email'), 'not-an-email');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    expect(screen.getByText('Email không đúng định dạng.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập mật khẩu.')).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('logs in successfully, keeps token in memory only, and loads dashboard profile', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        createJsonResponse({
+          token: 'jwt-access-token',
+          username: 'alice',
+          email: 'alice@example.com',
+        }),
+      )
+      .mockResolvedValueOnce(
+        createJsonResponse({
+          username: 'alice',
+          email: 'alice@example.com',
+          role: 'USER',
+        }),
+      );
+
+    renderApp(['/login']);
+
+    await user.type(screen.getByLabelText('Email'), 'alice@example.com');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'StrongPass123');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Tổng quan tài khoản' })).toBeInTheDocument();
+    });
+
+    expect(await screen.findByText('alice')).toBeInTheDocument();
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument();
+    expect(screen.getByText(/USER/)).toBeInTheDocument();
+
+    expect(getAccessToken()).toBe('jwt-access-token');
+    expect(localStorage.length).toBe(0);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    const [meUrl, meInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
+    expect(meUrl).toBe('http://localhost:8080/api/auth/me');
+    expect((meInit.headers as Record<string, string>).Authorization).toBe(
+      'Bearer jwt-access-token',
+    );
+  });
+
+  it('clears auth and redirects to login on 401 UNAUTHENTICATED from /api/auth/me', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        createJsonResponse({
+          token: 'expired-token',
+          username: 'alice',
+          email: 'alice@example.com',
+        }),
+      )
+      .mockResolvedValueOnce(
+        createJsonResponse(
+          {
+            timestamp: '2026-12-08T09:15:00Z',
+            status: 401,
+            code: 'UNAUTHENTICATED',
+            message: 'JWT expired',
+            path: '/api/auth/me',
+            requestId: 'req-expired',
+          },
+          401,
+        ),
+      );
+
+    renderApp(['/login']);
+
+    await user.type(screen.getByLabelText('Email'), 'alice@example.com');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'StrongPass123');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Đăng nhập' })).toBeInTheDocument();
+    });
+
+    expect(getAccessToken()).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+    );
+  });
+});
