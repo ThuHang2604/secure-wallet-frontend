@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { getErrorMessage } from '../api/errors';
 import type { UserRole } from '../api/types';
 import { Alert } from '../components/Alert';
@@ -60,6 +61,16 @@ export function DashboardPage() {
           </dl>
         </div>
       ) : null}
+
+      <div className="card card-subtle dashboard-quick-link">
+        <div>
+          <h2 className="card-title">Ví điện tử VND</h2>
+          <p className="muted-text">Kiểm tra số dư và trạng thái ví hiện tại của bạn.</p>
+        </div>
+        <Link to="/wallet" className="btn btn-primary btn-link">
+          Xem ví của tôi
+        </Link>
+      </div>
 
       <div className="card card-subtle">
         <p className="muted-text">
