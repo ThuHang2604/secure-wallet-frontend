@@ -1,9 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../components/AppLayout';
 import { DashboardPage } from '../pages/DashboardPage';
+import { HistoryPage } from '../pages/HistoryPage';
 import { LoginPage } from '../pages/LoginPage';
 import { ProfilePage } from '../pages/ProfilePage';
 import { RegisterPage } from '../pages/RegisterPage';
+import { TransactionDetailPage } from '../pages/TransactionDetailPage';
 import { TransferPage } from '../pages/TransferPage';
 import { WalletPage } from '../pages/WalletPage';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -25,6 +27,8 @@ export function AppRoutes() {
           <Route path="/wallet" element={<WalletPage />} />
           <Route path="/transfer" element={<TransferPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/history/:id" element={<TransactionDetailPage />} />
         </Route>
       </Route>
 

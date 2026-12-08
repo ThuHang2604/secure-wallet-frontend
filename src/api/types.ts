@@ -98,6 +98,30 @@ export interface TransferRequest {
 
 export type TransactionStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'REVERSED';
 
+export type TransactionType = 'TOP_UP' | 'TRANSFER';
+export type TransactionDirection = 'IN' | 'OUT';
+
+export interface TransactionItem {
+  amount: string;
+  balanceAfter: string;
+  counterpartyUsername?: string | null;
+  createdAt: string;
+  direction: TransactionDirection;
+  id: string;
+  note?: string | null;
+  reference: string;
+  status: TransactionStatus;
+  type: TransactionType;
+}
+
+export interface TransactionPage {
+  items: TransactionItem[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
 export interface TransactionResponse {
   amount: string;
   balanceAfter: string;

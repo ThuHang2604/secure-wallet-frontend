@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createTransfer } from '../../api/transfers';
 import type { TransferRequest } from '../../api/types';
+import { transactionQueryKeys } from '../transaction/queries';
 import { walletQueryKeys } from '../wallet/queries';
 
 export interface TransferVariables {
@@ -16,6 +17,7 @@ export function useTransferMutation() {
       createTransfer(payload, idempotencyKey),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: walletQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: transactionQueryKeys.all });
     },
   });
 }
