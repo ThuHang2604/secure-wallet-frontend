@@ -10,9 +10,11 @@ export interface AuthSession {
 export interface AuthContextValue {
   session: AuthSession | null;
   isAuthenticated: boolean;
+  isInitializing: boolean;
   sessionExpired: boolean;
+  logoutError: string | null;
   setAuthSession: (response: LoginResponse) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

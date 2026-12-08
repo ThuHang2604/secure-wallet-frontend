@@ -6,6 +6,25 @@ export function login(payload: LoginRequest): Promise<LoginResponse> {
     method: 'POST',
     body: payload,
     skipAuth: true,
+    credentials: 'include',
+  });
+}
+
+export function refreshSession(): Promise<LoginResponse> {
+  return apiRequest<LoginResponse>('/api/auth/refresh', {
+    method: 'POST',
+    skipAuth: true,
+    skipRefresh: true,
+    credentials: 'include',
+  });
+}
+
+export function logout(): Promise<void> {
+  return apiRequest<void>('/api/auth/logout', {
+    method: 'POST',
+    skipAuth: true,
+    skipRefresh: true,
+    credentials: 'include',
   });
 }
 

@@ -36,6 +36,20 @@ function createJsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function createRefreshFailureResponse(): Response {
+  return createJsonResponse(
+    {
+      timestamp: '2026-12-08T09:00:00Z',
+      status: 401,
+      code: 'UNAUTHENTICATED',
+      message: 'No refresh session',
+      path: '/api/auth/refresh',
+      requestId: 'req-refresh-anonymous',
+    },
+    401,
+  );
+}
+
 describe('LoginPage', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -49,12 +63,15 @@ describe('LoginPage', () => {
       resolveLogin = resolve;
     });
 
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pendingFetch);
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshFailureResponse())
+      .mockReturnValueOnce(pendingFetch);
 
     renderApp(['/login']);
 
-    await user.type(screen.getByLabelText('Email'), 'alice@example.com');
-    await user.type(screen.getByLabelText('Mật khẩu'), 'StrongPass123');
+    await user.type(await screen.findByLabelText('Email'), 'alice@example.com');
+    await user.type(await screen.findByLabelText('Mật khẩu'), 'StrongPass123');
     await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
     const loadingButton = screen.getByRole('button', { name: 'Đang đăng nhập...' });
@@ -62,10 +79,11 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText('Email')).toBeDisabled();
     expect(screen.getByLabelText('Mật khẩu')).toBeDisabled();
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    const [requestUrl, requestInit] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    const [requestUrl, requestInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
     expect(requestUrl).toBe('http://localhost:8080/api/auth/login');
     expect(requestInit.method).toBe('POST');
+    expect(requestInit.credentials).toBe('include');
     expect(requestInit.headers).not.toHaveProperty('Authorization');
 
     resolveLogin(
@@ -91,24 +109,26 @@ describe('LoginPage', () => {
 
   it('displays mapped Vietnamese error message and never raw backend message on failure', async () => {
     const user = userEvent.setup();
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      createJsonResponse(
-        {
-          timestamp: '2026-12-08T09:00:00Z',
-          status: 401,
-          code: 'INVALID_CREDENTIALS',
-          message: 'Bad credentials raw backend text',
-          path: '/api/auth/login',
-          requestId: 'req-401',
-        },
-        401,
-      ),
-    );
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshFailureResponse())
+      .mockResolvedValueOnce(
+        createJsonResponse(
+          {
+            timestamp: '2026-12-08T09:00:00Z',
+            status: 401,
+            code: 'INVALID_CREDENTIALS',
+            message: 'Bad credentials raw backend text',
+            path: '/api/auth/login',
+            requestId: 'req-401',
+          },
+          401,
+        ),
+      );
 
     renderApp(['/login']);
 
-    await user.type(screen.getByLabelText('Email'), 'alice@example.com');
-    await user.type(screen.getByLabelText('Mật khẩu'), 'WrongPassword123');
+    await user.type(await screen.findByLabelText('Email'), 'alice@example.com');
+    await user.type(await screen.findByLabelText('Mật khẩu'), 'WrongPassword123');
     await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
     const alert = await screen.findByRole('alert');
@@ -121,22 +141,26 @@ describe('LoginPage', () => {
 
   it('validates email and password client-side before sending request', async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshFailureResponse());
 
     renderApp(['/login']);
 
-    await user.type(screen.getByLabelText('Email'), 'not-an-email');
+    await user.type(await screen.findByLabelText('Email'), 'not-an-email');
     await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
     expect(screen.getByText('Email không đúng định dạng.')).toBeInTheDocument();
     expect(screen.getByText('Vui lòng nhập mật khẩu.')).toBeInTheDocument();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0][0]).toBe('http://localhost:8080/api/auth/refresh');
   });
 
   it('logs in successfully, keeps token in memory only, and loads dashboard profile', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshFailureResponse())
       .mockResolvedValueOnce(
         createJsonResponse({
           token: 'jwt-access-token',
@@ -154,8 +178,8 @@ describe('LoginPage', () => {
 
     renderApp(['/login']);
 
-    await user.type(screen.getByLabelText('Email'), 'alice@example.com');
-    await user.type(screen.getByLabelText('Mật khẩu'), 'StrongPass123');
+    await user.type(await screen.findByLabelText('Email'), 'alice@example.com');
+    await user.type(await screen.findByLabelText('Mật khẩu'), 'StrongPass123');
     await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
     await waitFor(() => {
@@ -169,8 +193,11 @@ describe('LoginPage', () => {
     expect(getAccessToken()).toBe('jwt-access-token');
     expect(localStorage.length).toBe(0);
 
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
-    const [meUrl, meInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    const [loginUrl, loginInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
+    expect(loginUrl).toBe('http://localhost:8080/api/auth/login');
+    expect(loginInit.credentials).toBe('include');
+    const [meUrl, meInit] = fetchSpy.mock.calls[2] as [string, RequestInit];
     expect(meUrl).toBe('http://localhost:8080/api/auth/me');
     expect((meInit.headers as Record<string, string>).Authorization).toBe(
       'Bearer jwt-access-token',
@@ -180,6 +207,7 @@ describe('LoginPage', () => {
   it('clears auth and redirects to login on 401 UNAUTHENTICATED from /api/auth/me', async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshFailureResponse())
       .mockResolvedValueOnce(
         createJsonResponse({
           token: 'expired-token',
@@ -199,12 +227,13 @@ describe('LoginPage', () => {
           },
           401,
         ),
-      );
+      )
+      .mockResolvedValueOnce(createRefreshFailureResponse());
 
     renderApp(['/login']);
 
-    await user.type(screen.getByLabelText('Email'), 'alice@example.com');
-    await user.type(screen.getByLabelText('Mật khẩu'), 'StrongPass123');
+    await user.type(await screen.findByLabelText('Email'), 'alice@example.com');
+    await user.type(await screen.findByLabelText('Mật khẩu'), 'StrongPass123');
     await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
     await waitFor(() => {

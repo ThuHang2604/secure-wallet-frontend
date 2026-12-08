@@ -58,6 +58,14 @@ function createJsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function createRefreshSessionResponse(): Response {
+  return createJsonResponse({
+    token: 'wallet-jwt-token',
+    username: 'alice',
+    email: 'alice@example.com',
+  });
+}
+
 describe('formatVndBalance', () => {
   it('formats VND integer strings without losing precision for values above MAX_SAFE_INTEGER', () => {
     expect(formatVndBalance('1500000')).toMatch(/^1\.500\.000\s*₫$/);
@@ -77,19 +85,22 @@ describe('WalletPage', () => {
       resolveWallets = resolve;
     });
 
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pendingFetch);
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshSessionResponse())
+      .mockReturnValueOnce(pendingFetch);
 
     renderWalletRoute(['/wallet']);
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Đang tải thông tin ví...');
+    expect(await screen.findByText('Đang tải thông tin ví...')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(within(nav).getByRole('link', { name: 'Tổng quan' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Ví của tôi' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Chuyển tiền' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    const [requestUrl, requestInit] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    const [requestUrl, requestInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
     expect(requestUrl).toBe('http://localhost:8080/api/wallets');
     expect((requestInit.headers as Record<string, string>).Authorization).toBe(
       'Bearer wallet-jwt-token',
@@ -112,22 +123,24 @@ describe('WalletPage', () => {
   });
 
   it('renders formatted VND balances, status badges, and exact large balances on success', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      createJsonResponse([
-        {
-          id: '550e8400-e29b-41d4-a716-446655440000',
-          balance: '1500000',
-          currency: 'VND',
-          status: 'ACTIVE',
-        },
-        {
-          id: '660e8400-e29b-41d4-a716-446655440111',
-          balance: '9007199254740993',
-          currency: 'VND',
-          status: 'LOCKED',
-        },
-      ]),
-    );
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshSessionResponse())
+      .mockResolvedValueOnce(
+        createJsonResponse([
+          {
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            balance: '1500000',
+            currency: 'VND',
+            status: 'ACTIVE',
+          },
+          {
+            id: '660e8400-e29b-41d4-a716-446655440111',
+            balance: '9007199254740993',
+            currency: 'VND',
+            status: 'LOCKED',
+          },
+        ]),
+      );
 
     renderWalletRoute(['/wallet']);
 
@@ -142,7 +155,9 @@ describe('WalletPage', () => {
   });
 
   it('renders empty state when backend returns an empty wallet list', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(createJsonResponse([]));
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshSessionResponse())
+      .mockResolvedValueOnce(createJsonResponse([]));
 
     renderWalletRoute(['/wallet']);
 
@@ -153,6 +168,7 @@ describe('WalletPage', () => {
   it('renders Vietnamese error message mapped from code and allows retrying on error', async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshSessionResponse())
       .mockResolvedValueOnce(
         createJsonResponse(
           {
@@ -197,6 +213,7 @@ describe('WalletPage', () => {
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshSessionResponse())
       .mockResolvedValueOnce(
         createJsonResponse([
           {
@@ -242,8 +259,8 @@ describe('WalletPage', () => {
     expect(await screen.findByRole('heading', { name: /400\.000\s*₫/ })).toBeInTheDocument();
     expect(amountInput).toHaveValue('');
 
-    expect(fetchSpy).toHaveBeenCalledTimes(3);
-    const [topUpUrl, topUpInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
+    const [topUpUrl, topUpInit] = fetchSpy.mock.calls[2] as [string, RequestInit];
     expect(topUpUrl).toBe(
       'http://localhost:8080/api/wallets/550e8400-e29b-41d4-a716-446655440000/top-ups',
     );
@@ -267,6 +284,7 @@ describe('WalletPage', () => {
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createRefreshSessionResponse())
       .mockResolvedValueOnce(
         createJsonResponse([
           {
@@ -307,7 +325,7 @@ describe('WalletPage', () => {
     expect(pendingBtn).toBeDisabled();
     await user.click(pendingBtn);
 
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
 
     resolveFirstAttempt(
       createJsonResponse(
@@ -331,9 +349,9 @@ describe('WalletPage', () => {
 
     expect(await screen.findByText('TXTOPUPRETRY')).toBeInTheDocument();
 
-    const firstTopUpHeaders = (fetchSpy.mock.calls[1] as [string, RequestInit])[1]
+    const firstTopUpHeaders = (fetchSpy.mock.calls[2] as [string, RequestInit])[1]
       .headers as Record<string, string>;
-    const retryTopUpHeaders = (fetchSpy.mock.calls[2] as [string, RequestInit])[1]
+    const retryTopUpHeaders = (fetchSpy.mock.calls[3] as [string, RequestInit])[1]
       .headers as Record<string, string>;
 
     expect(firstTopUpHeaders['Idempotency-Key']).toBe('aaaa1111-1111-4111-8111-111111111111');

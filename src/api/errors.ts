@@ -23,6 +23,7 @@ const ERROR_CODE_MESSAGES: Record<ClientErrorCode, string> = {
   RECIPIENT_NOT_FOUND: 'Không tìm thấy người nhận với tên đăng nhập đã nhập.',
   SAME_WALLET: 'Không thể chuyển tiền cho chính ví của bạn.',
   CURRENCY_MISMATCH: 'Loại tiền tệ giữa các ví không khớp.',
+  RATE_LIMITED: 'Bạn đang gửi quá nhiều yêu cầu. Vui lòng thử lại sau.',
   INTERNAL_ERROR: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
   NETWORK_ERROR: 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối mạng.',
   TIMEOUT_ERROR: 'Kết nối tới máy chủ quá thời gian chờ. Vui lòng thử lại.',
@@ -56,10 +57,17 @@ export function isApiErrorResponse(value: unknown): value is ApiErrorResponse {
   );
 }
 
-export function mapErrorCodeToMessage(code: ClientErrorCode, requestId?: string): string {
+export function mapErrorCodeToMessage(
+  code: ClientErrorCode,
+  requestId?: string,
+  retryAfterSeconds?: number,
+): string {
   const baseMessage = ERROR_CODE_MESSAGES[code] ?? ERROR_CODE_MESSAGES.UNKNOWN_ERROR;
   if (code === 'INTERNAL_ERROR' && requestId) {
     return `${baseMessage} (Mã yêu cầu: ${requestId})`;
+  }
+  if (code === 'RATE_LIMITED' && retryAfterSeconds !== undefined) {
+    return `${baseMessage} Thời gian chờ: ${retryAfterSeconds} giây.`;
   }
   return baseMessage;
 }
@@ -70,6 +78,7 @@ export interface ApiErrorInit {
   path?: string;
   requestId?: string;
   timestamp?: string;
+  retryAfterSeconds?: number;
 }
 
 /**
@@ -82,10 +91,11 @@ export class ApiError extends Error {
   readonly path?: string;
   readonly requestId?: string;
   readonly timestamp?: string;
+  readonly retryAfterSeconds?: number;
   readonly userMessage: string;
 
-  constructor({ code, status, path, requestId, timestamp }: ApiErrorInit) {
-    const userMessage = mapErrorCodeToMessage(code, requestId);
+  constructor({ code, status, path, requestId, timestamp, retryAfterSeconds }: ApiErrorInit) {
+    const userMessage = mapErrorCodeToMessage(code, requestId, retryAfterSeconds);
     super(userMessage);
     this.name = 'ApiError';
     this.code = code;
@@ -93,11 +103,16 @@ export class ApiError extends Error {
     this.path = path;
     this.requestId = requestId;
     this.timestamp = timestamp;
+    this.retryAfterSeconds = retryAfterSeconds;
     this.userMessage = userMessage;
   }
 }
 
-export function normalizeBackendError(payload: unknown, fallbackStatus: number): ApiError {
+export function normalizeBackendError(
+  payload: unknown,
+  fallbackStatus: number,
+  retryAfterSeconds?: number,
+): ApiError {
   if (isApiErrorResponse(payload)) {
     const code: ClientErrorCode = isKnownErrorCode(payload.code) ? payload.code : 'UNKNOWN_ERROR';
     return new ApiError({
@@ -106,6 +121,7 @@ export function normalizeBackendError(payload: unknown, fallbackStatus: number):
       path: payload.path,
       requestId: payload.requestId,
       timestamp: payload.timestamp,
+      retryAfterSeconds,
     });
   }
 
@@ -117,12 +133,13 @@ export function normalizeBackendError(payload: unknown, fallbackStatus: number):
     const path = typeof partial.path === 'string' ? partial.path : undefined;
     const timestamp = typeof partial.timestamp === 'string' ? partial.timestamp : undefined;
 
-    return new ApiError({ code, status, path, requestId, timestamp });
+    return new ApiError({ code, status, path, requestId, timestamp, retryAfterSeconds });
   }
 
   return new ApiError({
     code: fallbackStatus === 401 ? 'UNAUTHENTICATED' : 'UNKNOWN_ERROR',
     status: fallbackStatus,
+    retryAfterSeconds,
   });
 }
 
