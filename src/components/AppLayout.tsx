@@ -1,4 +1,4 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../features/auth/auth-context';
 
 export function AppLayout() {
@@ -8,13 +8,30 @@ export function AppLayout() {
     <div className="app-shell">
       <header className="app-header">
         <div className="app-header-inner">
-          <Link to="/dashboard" className="brand-link">
-            <span className="brand-mark" aria-hidden="true">
-              SW
-            </span>
-            <span className="brand-name">Secure Wallet</span>
-            <span className="brand-badge">Ví mô phỏng</span>
-          </Link>
+          <div className="header-left">
+            <Link to="/dashboard" className="brand-link">
+              <span className="brand-mark" aria-hidden="true">
+                SW
+              </span>
+              <span className="brand-name">Secure Wallet</span>
+              <span className="brand-badge">Ví mô phỏng</span>
+            </Link>
+
+            <nav className="app-nav" aria-label="Điều hướng chính">
+              <NavLink
+                to="/dashboard"
+                className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`.trim()}
+              >
+                Tổng quan
+              </NavLink>
+              <NavLink
+                to="/wallet"
+                className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`.trim()}
+              >
+                Ví của tôi
+              </NavLink>
+            </nav>
+          </div>
 
           <div className="header-actions">
             {session ? (
