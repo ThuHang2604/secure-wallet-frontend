@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
 import { AuthProvider } from '../auth/AuthContext';
 import { useAuth } from '../auth/auth-context';
-import { AppRoutes } from '../../routes/AppRoutes';
 import { formatVndBalance } from './formatVnd';
-import { useEffect } from 'react';
 
 function AuthenticatedBootstrap() {
   const { setAuthSession, isAuthenticated } = useAuth();
@@ -82,8 +82,10 @@ describe('WalletPage', () => {
     renderWalletRoute(['/wallet']);
 
     expect(await screen.findByRole('status')).toHaveTextContent('Đang tải thông tin ví...');
-    expect(screen.getByRole('link', { name: 'Tổng quan' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ví của tôi' })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+    expect(within(nav).getByRole('link', { name: 'Tổng quan' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Ví của tôi' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Chuyển tiền' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -129,8 +131,10 @@ describe('WalletPage', () => {
 
     renderWalletRoute(['/wallet']);
 
-    expect(await screen.findByText(/1\.500\.000\s*₫/)).toBeInTheDocument();
-    expect(screen.getByText(/9\.007\.199\.254\.740\.993\s*₫/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /1\.500\.000\s*₫/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /9\.007\.199\.254\.740\.993\s*₫/ }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Đang hoạt động')).toBeInTheDocument();
     expect(screen.getByText('Đang bị khóa')).toBeInTheDocument();
     expect(screen.getByText('550e8400-e29b-41d4-a716-446655440000')).toBeInTheDocument();
@@ -183,5 +187,156 @@ describe('WalletPage', () => {
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
 
     expect(await screen.findByText(/250\.000\s*₫/)).toBeInTheDocument();
+  });
+
+  it('tops up wallet with digits-only amount, live VND preview, reference, new balance, and query invalidation', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(crypto, 'randomUUID')
+      .mockReturnValueOnce('11111111-1111-4111-8111-111111111111')
+      .mockReturnValueOnce('22222222-2222-4222-8222-222222222222');
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        createJsonResponse([
+          {
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            balance: '250000',
+            currency: 'VND',
+            status: 'ACTIVE',
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        createJsonResponse({
+          transactionId: '990e8400-e29b-41d4-a716-446655440999',
+          reference: 'TXTOPUP001',
+          status: 'COMPLETED',
+          amount: '150000',
+          balanceAfter: '400000',
+        }),
+      )
+      .mockResolvedValueOnce(
+        createJsonResponse([
+          {
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            balance: '400000',
+            currency: 'VND',
+            status: 'ACTIVE',
+          },
+        ]),
+      );
+
+    renderWalletRoute(['/wallet']);
+
+    const amountInput = await screen.findByLabelText('Số tiền nạp (VND)');
+    await user.type(amountInput, '150,000abc');
+
+    expect(amountInput).toHaveValue('150000');
+    expect(screen.getByTestId('topup-amount-preview')).toHaveTextContent(/150\.000\s*₫/);
+
+    await user.click(screen.getByRole('button', { name: 'Nạp tiền' }));
+
+    expect(await screen.findByText('Nạp tiền thành công!')).toBeInTheDocument();
+    expect(screen.getByText('TXTOPUP001')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /400\.000\s*₫/ })).toBeInTheDocument();
+    expect(amountInput).toHaveValue('');
+
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    const [topUpUrl, topUpInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
+    expect(topUpUrl).toBe(
+      'http://localhost:8080/api/wallets/550e8400-e29b-41d4-a716-446655440000/top-ups',
+    );
+    expect(topUpInit.method).toBe('POST');
+    expect(topUpInit.body).toBe(JSON.stringify({ amount: '150000' }));
+    expect((topUpInit.headers as Record<string, string>)['Idempotency-Key']).toBe(
+      '11111111-1111-4111-8111-111111111111',
+    );
+  });
+
+  it('blocks double-submit while top-up is pending and reuses same Idempotency-Key on retry', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(crypto, 'randomUUID')
+      .mockReturnValueOnce('aaaa1111-1111-4111-8111-111111111111')
+      .mockReturnValueOnce('bbbb2222-2222-4222-8222-222222222222');
+
+    let resolveFirstAttempt!: (response: Response) => void;
+    const pendingTopUp = new Promise<Response>((resolve) => {
+      resolveFirstAttempt = resolve;
+    });
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        createJsonResponse([
+          {
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            balance: '250000',
+            currency: 'VND',
+            status: 'ACTIVE',
+          },
+        ]),
+      )
+      .mockReturnValueOnce(pendingTopUp)
+      .mockResolvedValueOnce(
+        createJsonResponse({
+          transactionId: '990e8400-e29b-41d4-a716-446655440999',
+          reference: 'TXTOPUPRETRY',
+          status: 'COMPLETED',
+          amount: '100000',
+          balanceAfter: '350000',
+        }),
+      )
+      .mockResolvedValueOnce(
+        createJsonResponse([
+          {
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            balance: '350000',
+            currency: 'VND',
+            status: 'ACTIVE',
+          },
+        ]),
+      );
+
+    renderWalletRoute(['/wallet']);
+
+    await user.type(await screen.findByLabelText('Số tiền nạp (VND)'), '100000');
+    await user.click(screen.getByRole('button', { name: 'Nạp tiền' }));
+
+    const pendingBtn = screen.getByRole('button', { name: 'Đang nạp tiền...' });
+    expect(pendingBtn).toBeDisabled();
+    await user.click(pendingBtn);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+    resolveFirstAttempt(
+      createJsonResponse(
+        {
+          timestamp: '2026-12-08T11:00:00Z',
+          status: 500,
+          code: 'INTERNAL_ERROR',
+          message: 'Transient failure',
+          path: '/api/wallets/550e8400-e29b-41d4-a716-446655440000/top-ups',
+          requestId: 'req-topup-retry',
+        },
+        500,
+      ),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Nạp tiền' }));
+
+    expect(await screen.findByText('TXTOPUPRETRY')).toBeInTheDocument();
+
+    const firstTopUpHeaders = (fetchSpy.mock.calls[1] as [string, RequestInit])[1]
+      .headers as Record<string, string>;
+    const retryTopUpHeaders = (fetchSpy.mock.calls[2] as [string, RequestInit])[1]
+      .headers as Record<string, string>;
+
+    expect(firstTopUpHeaders['Idempotency-Key']).toBe('aaaa1111-1111-4111-8111-111111111111');
+    expect(retryTopUpHeaders['Idempotency-Key']).toBe('aaaa1111-1111-4111-8111-111111111111');
   });
 });
