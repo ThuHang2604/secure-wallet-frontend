@@ -37,6 +37,12 @@ export function AppLayout() {
                 Chuyển tiền
               </NavLink>
               <NavLink
+                to="/history"
+                className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`.trim()}
+              >
+                Lịch sử
+              </NavLink>
+              <NavLink
                 to="/profile"
                 className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`.trim()}
               >
