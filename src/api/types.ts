@@ -59,6 +59,22 @@ export interface UserResponse {
   username: string;
 }
 
+export interface ProfileResponse {
+  displayName?: string | null;
+  email: string;
+  role: UserRole;
+  username: string;
+}
+
+export interface UpdateProfileRequest {
+  displayName: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export type WalletCurrency = 'VND';
 export type WalletStatus = 'ACTIVE' | 'LOCKED';
 
