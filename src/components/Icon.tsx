@@ -1,4 +1,4 @@
-const NAV_ICON_PATHS = {
+const ICON_PATHS = {
   home: 'M3 11 12 4l9 7v9h-6v-6H9v6H3z',
   wallet: 'M4 7h15a1 1 0 0 1 1 1v11H4zM4 7l11-3v3M20 11h-5v4h5',
   transfer: 'M4 12h15M13 6l6 6-6 6',
@@ -7,15 +7,18 @@ const NAV_ICON_PATHS = {
   users:
     'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M2 20c0-4 3-5.5 7-5.5s7 1.5 7 5.5M16 5.5a3.5 3.5 0 0 1 0 6.5M18 15c2.5.6 4 2 4 5',
   transactions: 'M4 8h15l-4-4M20 16H5l4 4',
+  topUp: 'M12 5v14M5 12h14',
+  incoming: 'M12 5v14M6 13l6 6 6-6',
+  outgoing: 'M12 19V5M6 11l6-6 6 6',
   audit: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',
 };
 
-export type NavIconName = keyof typeof NAV_ICON_PATHS;
+export type IconName = keyof typeof ICON_PATHS;
 
-export function NavIcon({ name }: { name: NavIconName }) {
+export function Icon({ name }: { name: IconName }) {
   return (
-    <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={NAV_ICON_PATHS[name]} />
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={ICON_PATHS[name]} />
     </svg>
   );
 }

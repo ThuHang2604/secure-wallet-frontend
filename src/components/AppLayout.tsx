@@ -2,12 +2,12 @@ import { Link, NavLink, Outlet } from 'react-router-dom';
 import type { UserRole } from '../api/types';
 import { useAuth } from '../features/auth/auth-context';
 import { useCurrentUserQuery } from '../features/auth/queries';
-import { NavIcon, type NavIconName } from './NavIcon';
+import { Icon, type IconName } from './Icon';
 
 interface NavItem {
   to: string;
   label: string;
-  icon: NavIconName;
+  icon: IconName;
 }
 
 const PROFILE_ITEM: NavItem = { to: '/profile', label: 'Hồ sơ', icon: 'profile' };
@@ -53,7 +53,7 @@ export function AppLayout() {
               to={item.to}
               className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`.trim()}
             >
-              <NavIcon name={item.icon} />
+              <Icon name={item.icon} />
               {item.label}
             </NavLink>
           ))}

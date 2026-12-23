@@ -1,83 +1,126 @@
 import { Link } from 'react-router-dom';
 import { getErrorMessage } from '../api/errors';
-import type { UserRole } from '../api/types';
 import { Alert } from '../components/Alert';
-import { useCurrentUserQuery } from '../features/auth/queries';
+import { Icon, type IconName } from '../components/Icon';
+import { TransactionListItem } from '../components/TransactionListItem';
+import { WalletStatusBadge } from '../components/WalletStatusBadge';
+import { useAuth } from '../features/auth/auth-context';
+import { useTransactionsQuery } from '../features/transaction/queries';
+import { formatVndBalance } from '../features/wallet/formatVnd';
+import { useWalletsQuery } from '../features/wallet/queries';
 
-const ROLE_LABELS: Record<UserRole, string> = {
-  USER: 'Người dùng',
-  ADMIN: 'Quản trị viên',
-};
+const RECENT_TRANSACTION_COUNT = 5;
 
-export function DashboardPage() {
-  const { data: user, isLoading, isError, error, refetch } = useCurrentUserQuery();
+const QUICK_ACTIONS: { to: string; label: string; icon: IconName }[] = [
+  { to: '/wallet', label: 'Nạp tiền', icon: 'topUp' },
+  { to: '/transfer', label: 'Chuyển tiền', icon: 'transfer' },
+  { to: '/history', label: 'Lịch sử', icon: 'history' },
+];
+
+function WalletBalance() {
+  const { data: wallets, isLoading, isError, error, refetch } = useWalletsQuery();
+  // Each user has exactly one wallet, created at registration.
+  const wallet = wallets?.[0];
+
+  if (isLoading) {
+    return <p role="status">Đang tải số dư...</p>;
+  }
+
+  if (isError) {
+    return (
+      <div className="stack-sm">
+        <Alert variant="error">{getErrorMessage(error)}</Alert>
+        <div>
+          <button type="button" className="btn btn-secondary" onClick={() => refetch()}>
+            Tải lại số dư
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!wallet) {
+    return <p>Bạn chưa có ví nào trong hệ thống.</p>;
+  }
 
   return (
-    <section className="dashboard">
-      <div className="dashboard-header">
-        <div>
-          <h1 className="page-title">Tổng quan tài khoản</h1>
-          <p className="page-subtitle">Thông tin xác thực từ hệ thống Secure Wallet</p>
-        </div>
+    <>
+      <p>Số dư ví</p>
+      <p className="balance-value">{formatVndBalance(wallet.balance)}</p>
+      <WalletStatusBadge status={wallet.status} />
+    </>
+  );
+}
+
+function RecentTransactions() {
+  const { data, isLoading, isError, error, refetch } = useTransactionsQuery({
+    page: 0,
+    size: RECENT_TRANSACTION_COUNT,
+  });
+
+  return (
+    <section className="card">
+      <div className="card-header">
+        <h2 className="card-title">Giao dịch gần đây</h2>
+        <Link to="/history" className="text-link">
+          Xem tất cả
+        </Link>
       </div>
 
       {isLoading ? (
-        <div className="card" role="status">
-          <p className="muted-text">Đang tải thông tin tài khoản...</p>
-        </div>
+        <p className="muted-text" role="status">
+          Đang tải giao dịch...
+        </p>
       ) : null}
 
       {isError ? (
-        <div className="card stack-sm">
+        <div className="stack-sm">
           <Alert variant="error">{getErrorMessage(error)}</Alert>
           <div>
             <button type="button" className="btn btn-secondary" onClick={() => refetch()}>
-              Thử lại
+              Tải lại giao dịch
             </button>
           </div>
         </div>
       ) : null}
 
-      {user ? (
-        <div className="card">
-          <h2 className="card-title">Hồ sơ người dùng</h2>
-          <dl className="profile-grid">
-            <div className="profile-item">
-              <dt>Tên đăng nhập</dt>
-              <dd>{user.username}</dd>
-            </div>
-            <div className="profile-item">
-              <dt>Email</dt>
-              <dd>{user.email}</dd>
-            </div>
-            <div className="profile-item">
-              <dt>Vai trò</dt>
-              <dd>
-                <span className="role-pill">
-                  {ROLE_LABELS[user.role]} ({user.role})
-                </span>
-              </dd>
-            </div>
-          </dl>
-        </div>
+      {data && data.items.length === 0 ? (
+        <p className="muted-text">Chưa có giao dịch nào.</p>
       ) : null}
 
-      <div className="card card-subtle dashboard-quick-link">
-        <div>
-          <h2 className="card-title">Ví điện tử VND</h2>
-          <p className="muted-text">Kiểm tra số dư và trạng thái ví hiện tại của bạn.</p>
-        </div>
-        <Link to="/wallet" className="btn btn-primary btn-link">
-          Xem ví của tôi
-        </Link>
-      </div>
-
-      <div className="card card-subtle">
-        <p className="muted-text">
-          Lưu ý bảo mật: Phiên đăng nhập chỉ được lưu tạm thời trong bộ nhớ trình duyệt (không lưu
-          vào localStorage). Khi tải lại trang hoặc khi token hết hạn, bạn sẽ cần đăng nhập lại.
-        </p>
-      </div>
+      {data && data.items.length > 0 ? (
+        <ul className="tx-list">
+          {data.items.map((transaction) => (
+            <TransactionListItem key={transaction.id} transaction={transaction} />
+          ))}
+        </ul>
+      ) : null}
     </section>
+  );
+}
+
+export function DashboardPage() {
+  const { session } = useAuth();
+
+  return (
+    <div className="dashboard">
+      <section className="balance-hero">
+        <h1 className="balance-hero-greeting">Xin chào, {session?.username}</h1>
+        <WalletBalance />
+      </section>
+
+      <nav className="quick-actions" aria-label="Thao tác nhanh">
+        {QUICK_ACTIONS.map((action) => (
+          <Link key={action.to} to={action.to} className="quick-action">
+            <span className="quick-action-icon">
+              <Icon name={action.icon} />
+            </span>
+            {action.label}
+          </Link>
+        ))}
+      </nav>
+
+      <RecentTransactions />
+    </div>
   );
 }
