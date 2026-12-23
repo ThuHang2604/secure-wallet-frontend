@@ -14,6 +14,7 @@ import { AdminUsersPage } from '../pages/AdminUsersPage';
 import { AdminRoute } from './AdminRoute';
 import { ProtectedRoute } from './ProtectedRoute';
 import { PublicOnlyRoute } from './PublicOnlyRoute';
+import { UserRoute } from './UserRoute';
 
 export function AppRoutes() {
   return (
@@ -27,12 +28,14 @@ export function AppRoutes() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/wallet" element={<WalletPage />} />
-          <Route path="/transfer" element={<TransferPage />} />
           <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/history" element={<HistoryPage />} />
-          <Route path="/history/:id" element={<TransactionDetailPage />} />
+          <Route element={<UserRoute />}>
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/wallet" element={<WalletPage />} />
+            <Route path="/transfer" element={<TransferPage />} />
+            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/history/:id" element={<TransactionDetailPage />} />
+          </Route>
           <Route element={<AdminRoute />}>
             <Route path="/admin/users" element={<AdminUsersPage />} />
             <Route path="/admin/transactions" element={<AdminTransactionsPage />} />

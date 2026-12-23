@@ -12,6 +12,8 @@ function renderApp(initialEntries: string[] = ['/login']) {
     defaultOptions: {
       queries: {
         retry: false,
+        // Same as App, so the layout and the dashboard share one /api/auth/me request.
+        staleTime: 30_000,
       },
     },
   });

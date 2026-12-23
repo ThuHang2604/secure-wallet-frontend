@@ -270,14 +270,14 @@ describe('AdminTransactionsPage', () => {
     expect(fetchSpy.mock.calls.some(([url]) => String(url).includes('/api/admin/'))).toBe(false);
   });
 
-  it('navigates from the user list to transaction lookup using AdminNav', async () => {
+  it('navigates from the user list to transaction lookup using the main menu', async () => {
     const user = userEvent.setup();
     mockAppFetch('ADMIN');
 
     renderApp(['/admin/users']);
 
-    const nav = await screen.findByRole('navigation', { name: 'Điều hướng quản trị' });
-    expect(within(nav).getByRole('link', { name: 'Người dùng' })).toHaveAttribute(
+    const nav = await screen.findByRole('navigation', { name: 'Điều hướng chính' });
+    expect(await within(nav).findByRole('link', { name: 'Người dùng' })).toHaveAttribute(
       'href',
       '/admin/users',
     );

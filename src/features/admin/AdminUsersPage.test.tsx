@@ -254,24 +254,41 @@ describe('AdminUsersPage', () => {
     expect(adminRequests(fetchSpy)).toHaveLength(0);
   });
 
-  it('shows the dashboard management link only to ADMIN', async () => {
-    mockAppFetch('ADMIN');
+  it.each(['/dashboard', '/wallet', '/transfer', '/history', '/history/tx-1'])(
+    'sends ADMIN from %s to the user list without calling wallet endpoints',
+    async (path) => {
+      const fetchSpy = mockAppFetch('ADMIN');
 
-    const adminView = renderApp(['/dashboard']);
+      renderApp([path]);
 
-    expect(await screen.findByRole('link', { name: 'Quản lý người dùng' })).toHaveAttribute(
-      'href',
-      '/admin/users',
-    );
+      expect(
+        await screen.findByRole('heading', { name: 'Quản lý người dùng' }),
+      ).toBeInTheDocument();
+      const walletRequests = fetchSpy.mock.calls.filter(([url]) =>
+        /\/api\/(wallets|transactions|transfers)/.test(String(url)),
+      );
+      expect(walletRequests).toHaveLength(0);
+    },
+  );
 
-    adminView.unmount();
-    vi.restoreAllMocks();
-    clearAccessToken();
-    mockAppFetch('USER');
+  it.each([
+    { role: 'ADMIN' as const, labels: ['Người dùng', 'Giao dịch', 'Nhật ký', 'Hồ sơ'] },
+    {
+      role: 'USER' as const,
+      labels: ['Tổng quan', 'Ví của tôi', 'Chuyển tiền', 'Lịch sử', 'Hồ sơ'],
+    },
+  ])('shows only the menu items of role $role', async ({ role, labels }) => {
+    mockAppFetch(role);
+
     renderApp(['/dashboard']);
 
-    expect(await screen.findByText(/\(USER\)/)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Quản lý người dùng' })).not.toBeInTheDocument();
+    const nav = await screen.findByRole('navigation', { name: 'Điều hướng chính' });
+    await within(nav).findByRole('link', { name: labels[0] });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(labels);
   });
 
   it('requires a reason and locks an account with the trimmed reason', async () => {

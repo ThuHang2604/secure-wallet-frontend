@@ -1,6 +1,5 @@
 import { Outlet } from 'react-router-dom';
 import { getErrorMessage } from '../api/errors';
-import { AdminNav } from '../components/AdminNav';
 import { Alert } from '../components/Alert';
 import { useCurrentUserQuery } from '../features/auth/queries';
 
@@ -37,10 +36,5 @@ export function AdminRoute() {
   }
 
   // This guard is only for display; the backend enforces the role.
-  return (
-    <div className="dashboard">
-      <AdminNav />
-      <Outlet />
-    </div>
-  );
+  return <Outlet />;
 }
