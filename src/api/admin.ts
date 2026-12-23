@@ -1,5 +1,7 @@
 import { apiRequest } from './client';
-import type { AdminUserPage } from './types';
+import type { AdminActionRequest, AdminUserPage } from './types';
+
+export type AdminAction = 'lock' | 'unlock';
 
 export interface GetAdminUsersParams {
   page: number;
@@ -22,5 +24,27 @@ export function getAdminUsers(
   return apiRequest<AdminUserPage>(`/api/admin/users?${searchParams.toString()}`, {
     method: 'GET',
     signal,
+  });
+}
+
+export function changeUserLock(
+  userId: number,
+  action: AdminAction,
+  payload: AdminActionRequest,
+): Promise<void> {
+  return apiRequest<void>(`/api/admin/users/${userId}/${action}`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function changeWalletLock(
+  walletId: string,
+  action: AdminAction,
+  payload: AdminActionRequest,
+): Promise<void> {
+  return apiRequest<void>(`/api/admin/wallets/${encodeURIComponent(walletId)}/${action}`, {
+    method: 'POST',
+    body: payload,
   });
 }

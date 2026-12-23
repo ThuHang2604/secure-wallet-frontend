@@ -24,6 +24,8 @@ const ERROR_CODE_MESSAGES: Record<ClientErrorCode, string> = {
   SAME_WALLET: 'Không thể chuyển tiền cho chính ví của bạn.',
   CURRENCY_MISMATCH: 'Loại tiền tệ giữa các ví không khớp.',
   RATE_LIMITED: 'Bạn đang gửi quá nhiều yêu cầu. Vui lòng thử lại sau.',
+  ADMIN_TARGET: 'Không thể khóa hoặc mở khóa tài khoản quản trị viên và ví của họ.',
+  STATE_UNCHANGED: 'Tài khoản hoặc ví đã ở trạng thái này. Danh sách đã được tải lại.',
   INTERNAL_ERROR: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
   NETWORK_ERROR: 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối mạng.',
   TIMEOUT_ERROR: 'Kết nối tới máy chủ quá thời gian chờ. Vui lòng thử lại.',
