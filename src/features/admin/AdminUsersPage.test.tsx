@@ -1,0 +1,235 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { AuthProvider } from '../auth/AuthContext';
+import { clearAccessToken } from '../auth/tokenStore';
+
+function createJsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+}
+
+function createUserPage(items = [ADMIN_USER], page = 0, totalPages = 1) {
+  return {
+    items,
+    page,
+    size: 20,
+    totalItems: items.length,
+    totalPages,
+  };
+}
+
+const ADMIN_USER = {
+  active: true,
+  createdAt: '2026-12-08T10:00:00Z',
+  displayName: null,
+  email: 'alice@example.com',
+  id: 12,
+  role: 'ADMIN',
+  username: 'alice',
+  walletId: '550e8400-e29b-41d4-a716-446655440000',
+  walletStatus: null,
+};
+
+function mockAppFetch(role: 'ADMIN' | 'USER', adminResponse?: Response | ((url: URL) => Response)) {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = String(input);
+    if (url.endsWith('/api/auth/refresh')) {
+      return Promise.resolve(
+        createJsonResponse({
+          token: 'admin-users-token',
+          username: 'alice',
+          email: 'alice@example.com',
+        }),
+      );
+    }
+    if (url.endsWith('/api/auth/me')) {
+      return Promise.resolve(
+        createJsonResponse({
+          username: 'alice',
+          email: 'alice@example.com',
+          role,
+        }),
+      );
+    }
+    if (url.includes('/api/admin/users?')) {
+      return Promise.resolve(
+        typeof adminResponse === 'function'
+          ? adminResponse(new URL(url))
+          : (adminResponse ?? createJsonResponse(createUserPage())),
+      );
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  return fetchSpy;
+}
+
+function renderApp(initialEntries: string[] = ['/admin/users']) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={initialEntries}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function adminRequests(fetchSpy: ReturnType<typeof mockAppFetch>) {
+  return fetchSpy.mock.calls.filter(([url]) => String(url).includes('/api/admin/users'));
+}
+
+describe('AdminUsersPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearAccessToken();
+  });
+
+  it('shows ADMIN rows and renders null display name and wallet status as em dashes', async () => {
+    mockAppFetch('ADMIN');
+
+    renderApp();
+
+    const row = await screen.findByRole('row', { name: /12 alice alice@example\.com/ });
+    expect(within(row).getByText('ADMIN')).toHaveClass('role-pill');
+    expect(within(row).getAllByText('—')).toHaveLength(2);
+    expect(within(row).getByText('Hoạt động')).toHaveClass('status-badge-active');
+  });
+
+  it('requests page 1 when Trang sau is clicked', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockAppFetch('ADMIN', (url) =>
+      createJsonResponse(createUserPage([ADMIN_USER], Number(url.searchParams.get('page')), 2)),
+    );
+
+    renderApp();
+
+    await screen.findByText('Trang 1 / 2');
+    await user.click(screen.getByRole('button', { name: 'Trang sau' }));
+
+    expect(await screen.findByText('Trang 2 / 2')).toBeInTheDocument();
+    const requestUrl = String(adminRequests(fetchSpy)[1][0]);
+    expect(new URL(requestUrl).searchParams.get('page')).toBe('1');
+  });
+
+  it('submits the trimmed URL-encoded search text without requesting on typing', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockAppFetch('ADMIN');
+
+    renderApp();
+
+    await screen.findByRole('row', { name: /12 alice alice@example\.com/ });
+    await user.type(screen.getByLabelText('Tên đăng nhập hoặc email'), ' alice smith@example.com ');
+    expect(adminRequests(fetchSpy)).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
+
+    expect(
+      await screen.findByRole('row', { name: /12 alice alice@example\.com/ }),
+    ).toBeInTheDocument();
+    const requestUrl = String(adminRequests(fetchSpy)[1][0]);
+    expect(requestUrl).toContain('query=alice+smith%40example.com');
+    expect(new URL(requestUrl).searchParams.get('page')).toBe('0');
+  });
+
+  it('shows the empty result message', async () => {
+    mockAppFetch('ADMIN', createJsonResponse(createUserPage([], 0, 0)));
+
+    renderApp();
+
+    expect(await screen.findByText('Không tìm thấy người dùng nào.')).toBeInTheDocument();
+  });
+
+  it('shows a mapped backend error and retries the request', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith('/api/auth/refresh')) {
+        return Promise.resolve(
+          createJsonResponse({
+            token: 'admin-users-token',
+            username: 'alice',
+            email: 'alice@example.com',
+          }),
+        );
+      }
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          createJsonResponse({ username: 'alice', email: 'alice@example.com', role: 'ADMIN' }),
+        );
+      }
+      if (url.includes('/api/admin/users?')) {
+        return Promise.resolve(
+          createJsonResponse(
+            {
+              timestamp: '2026-12-08T10:00:00Z',
+              status: 400,
+              code: 'BAD_REQUEST',
+              message: 'Raw backend error',
+              path: '/api/admin/users',
+              requestId: 'req-admin-users',
+            },
+            400,
+          ),
+        );
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    renderApp();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Không thể xử lý yêu cầu. Vui lòng kiểm tra lại thông tin.');
+    expect(alert).not.toHaveTextContent('Raw backend error');
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }));
+
+    await waitFor(() => expect(adminRequests(fetchSpy)).toHaveLength(2));
+  });
+
+  it('refuses USER access without requesting admin users', async () => {
+    const fetchSpy = mockAppFetch('USER');
+
+    renderApp();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bạn không có quyền truy cập trang này.',
+    );
+    expect(adminRequests(fetchSpy)).toHaveLength(0);
+  });
+
+  it('shows the dashboard management link only to ADMIN', async () => {
+    mockAppFetch('ADMIN');
+
+    const adminView = renderApp(['/dashboard']);
+
+    expect(await screen.findByRole('link', { name: 'Quản lý người dùng' })).toHaveAttribute(
+      'href',
+      '/admin/users',
+    );
+
+    adminView.unmount();
+    vi.restoreAllMocks();
+    clearAccessToken();
+    mockAppFetch('USER');
+    renderApp(['/dashboard']);
+
+    expect(await screen.findByText(/\(USER\)/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Quản lý người dùng' })).not.toBeInTheDocument();
+  });
+});

@@ -59,6 +59,26 @@ export interface UserResponse {
   username: string;
 }
 
+export interface AdminUserItem {
+  active: boolean;
+  createdAt: string;
+  displayName?: string | null;
+  email: string;
+  id: number;
+  role: UserRole;
+  username: string;
+  walletId?: string | null;
+  walletStatus?: WalletStatus | null;
+}
+
+export interface AdminUserPage {
+  items: AdminUserItem[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
 export interface ProfileResponse {
   displayName?: string | null;
   email: string;

@@ -72,6 +72,17 @@ export function DashboardPage() {
         </Link>
       </div>
 
+      {user?.role === 'ADMIN' ? (
+        <div className="card card-subtle dashboard-quick-link">
+          <div>
+            <h2 className="card-title">Quản trị hệ thống</h2>
+          </div>
+          <Link to="/admin/users" className="btn btn-primary btn-link">
+            Quản lý người dùng
+          </Link>
+        </div>
+      ) : null}
+
       <div className="card card-subtle">
         <p className="muted-text">
           Lưu ý bảo mật: Phiên đăng nhập chỉ được lưu tạm thời trong bộ nhớ trình duyệt (không lưu

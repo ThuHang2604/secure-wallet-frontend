@@ -8,6 +8,8 @@ import { RegisterPage } from '../pages/RegisterPage';
 import { TransactionDetailPage } from '../pages/TransactionDetailPage';
 import { TransferPage } from '../pages/TransferPage';
 import { WalletPage } from '../pages/WalletPage';
+import { AdminUsersPage } from '../pages/AdminUsersPage';
+import { AdminRoute } from './AdminRoute';
 import { ProtectedRoute } from './ProtectedRoute';
 import { PublicOnlyRoute } from './PublicOnlyRoute';
 
@@ -29,6 +31,9 @@ export function AppRoutes() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/history/:id" element={<TransactionDetailPage />} />
+          <Route element={<AdminRoute />}>
+            <Route path="/admin/users" element={<AdminUsersPage />} />
+          </Route>
         </Route>
       </Route>
 
