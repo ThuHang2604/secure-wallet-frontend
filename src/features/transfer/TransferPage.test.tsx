@@ -66,6 +66,45 @@ function createRefreshSessionResponse(): Response {
   });
 }
 
+type FetchResponseFactory = () => Response | Promise<Response>;
+type FetchRoute = FetchResponseFactory | FetchResponseFactory[];
+
+function mockAppFetch(routes: Record<string, FetchRoute>) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? 'GET';
+    if (url.pathname === '/api/auth/refresh' && method === 'POST') {
+      return Promise.resolve(createRefreshSessionResponse());
+    }
+    if (url.pathname === '/api/auth/me' && method === 'GET') {
+      return Promise.resolve(
+        createJsonResponse({
+          username: 'alice',
+          email: 'alice@example.com',
+          role: 'USER',
+        }),
+      );
+    }
+
+    const route = routes[`${method} ${url.pathname}`];
+    if (!route) {
+      throw new Error(`Unexpected request: ${url.toString()}`);
+    }
+    const responseFactory = Array.isArray(route) ? route.shift() : route;
+    if (!responseFactory) {
+      throw new Error(`Unexpected extra request: ${url.toString()}`);
+    }
+    return Promise.resolve(responseFactory());
+  });
+}
+
+function requestsFor(fetchSpy: ReturnType<typeof mockAppFetch>, method: string, pathname: string) {
+  return fetchSpy.mock.calls.filter(
+    ([input, init]) =>
+      new URL(String(input)).pathname === pathname && (init?.method ?? 'GET') === method,
+  );
+}
+
 const WALLET_FIXTURE = {
   id: '550e8400-e29b-41d4-a716-446655440000',
   balance: '1500000',
@@ -85,44 +124,43 @@ describe('TransferPage', () => {
       .mockReturnValueOnce('22222222-2222-4222-8222-222222222222')
       .mockReturnValueOnce('33333333-3333-4333-8333-333333333333');
 
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(createRefreshSessionResponse())
-      .mockResolvedValueOnce(createJsonResponse([WALLET_FIXTURE]))
-      .mockResolvedValueOnce(
-        createJsonResponse({
-          transactionId: '880e8400-e29b-41d4-a716-446655440888',
-          reference: 'TX9F2C41D07A6B3E58',
-          status: 'COMPLETED',
-          amount: '150000',
-          balanceAfter: '1350000',
-        }),
-      )
-      .mockResolvedValueOnce(
-        createJsonResponse([
-          {
-            ...WALLET_FIXTURE,
-            balance: '1350000',
-          },
-        ]),
-      )
-      .mockResolvedValueOnce(
-        createJsonResponse({
-          transactionId: '880e8400-e29b-41d4-a716-446655440889',
-          reference: 'TXSECOND0002',
-          status: 'COMPLETED',
-          amount: '50000',
-          balanceAfter: '1300000',
-        }),
-      )
-      .mockResolvedValueOnce(
-        createJsonResponse([
-          {
-            ...WALLET_FIXTURE,
-            balance: '1300000',
-          },
-        ]),
-      );
+    const fetchSpy = mockAppFetch({
+      'GET /api/wallets': [
+        () => createJsonResponse([WALLET_FIXTURE]),
+        () =>
+          createJsonResponse([
+            {
+              ...WALLET_FIXTURE,
+              balance: '1350000',
+            },
+          ]),
+        () =>
+          createJsonResponse([
+            {
+              ...WALLET_FIXTURE,
+              balance: '1300000',
+            },
+          ]),
+      ],
+      'POST /api/transfers': [
+        () =>
+          createJsonResponse({
+            transactionId: '880e8400-e29b-41d4-a716-446655440888',
+            reference: 'TX9F2C41D07A6B3E58',
+            status: 'COMPLETED',
+            amount: '150000',
+            balanceAfter: '1350000',
+          }),
+        () =>
+          createJsonResponse({
+            transactionId: '880e8400-e29b-41d4-a716-446655440889',
+            reference: 'TXSECOND0002',
+            status: 'COMPLETED',
+            amount: '50000',
+            balanceAfter: '1300000',
+          }),
+      ],
+    });
 
     renderTransferRoute();
 
@@ -149,7 +187,9 @@ describe('TransferPage', () => {
     expect(amountInput).toHaveValue('');
     expect(noteInput).toHaveValue('');
 
-    const [firstUrl, firstInit] = fetchSpy.mock.calls[2] as [string, RequestInit];
+    const transferRequests = requestsFor(fetchSpy, 'POST', '/api/transfers');
+    expect(transferRequests).toHaveLength(1);
+    const [firstUrl, firstInit] = transferRequests[0] as [string, RequestInit];
     expect(firstUrl).toBe('http://localhost:8080/api/transfers');
     expect(firstInit.method).toBe('POST');
     expect(firstInit.body).toBe(
@@ -170,7 +210,9 @@ describe('TransferPage', () => {
     await user.click(screen.getByRole('button', { name: 'Chuyển tiền' }));
 
     expect(await screen.findByText('TXSECOND0002')).toBeInTheDocument();
-    const [, secondInit] = fetchSpy.mock.calls[4] as [string, RequestInit];
+    const secondTransferRequests = requestsFor(fetchSpy, 'POST', '/api/transfers');
+    expect(secondTransferRequests).toHaveLength(2);
+    const [, secondInit] = secondTransferRequests[1] as [string, RequestInit];
     expect((secondInit.headers as Record<string, string>)['Idempotency-Key']).toBe(
       '22222222-2222-4222-8222-222222222222',
     );
@@ -187,28 +229,29 @@ describe('TransferPage', () => {
       resolvePendingTransfer = resolve;
     });
 
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(createRefreshSessionResponse())
-      .mockResolvedValueOnce(createJsonResponse([WALLET_FIXTURE]))
-      .mockReturnValueOnce(pendingTransfer)
-      .mockResolvedValueOnce(
-        createJsonResponse({
-          transactionId: '880e8400-e29b-41d4-a716-446655440777',
-          reference: 'TXRETRYOK',
-          status: 'COMPLETED',
-          amount: '100000',
-          balanceAfter: '1400000',
-        }),
-      )
-      .mockResolvedValueOnce(
-        createJsonResponse([
-          {
-            ...WALLET_FIXTURE,
-            balance: '1400000',
-          },
-        ]),
-      );
+    const fetchSpy = mockAppFetch({
+      'GET /api/wallets': [
+        () => createJsonResponse([WALLET_FIXTURE]),
+        () =>
+          createJsonResponse([
+            {
+              ...WALLET_FIXTURE,
+              balance: '1400000',
+            },
+          ]),
+      ],
+      'POST /api/transfers': [
+        () => pendingTransfer,
+        () =>
+          createJsonResponse({
+            transactionId: '880e8400-e29b-41d4-a716-446655440777',
+            reference: 'TXRETRYOK',
+            status: 'COMPLETED',
+            amount: '100000',
+            balanceAfter: '1400000',
+          }),
+      ],
+    });
 
     renderTransferRoute();
 
@@ -220,7 +263,7 @@ describe('TransferPage', () => {
     expect(pendingButton).toBeDisabled();
     await user.click(pendingButton);
 
-    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(requestsFor(fetchSpy, 'POST', '/api/transfers')).toHaveLength(1);
 
     resolvePendingTransfer(
       createJsonResponse(
@@ -245,24 +288,19 @@ describe('TransferPage', () => {
 
     expect(await screen.findByText('TXRETRYOK')).toBeInTheDocument();
 
-    const firstHeaders = (fetchSpy.mock.calls[2] as [string, RequestInit])[1].headers as Record<
-      string,
-      string
-    >;
-    const retryHeaders = (fetchSpy.mock.calls[3] as [string, RequestInit])[1].headers as Record<
-      string,
-      string
-    >;
+    const transferRequests = requestsFor(fetchSpy, 'POST', '/api/transfers');
+    expect(transferRequests).toHaveLength(2);
+    const firstHeaders = (transferRequests[0][1] as RequestInit).headers as Record<string, string>;
+    const retryHeaders = (transferRequests[1][1] as RequestInit).headers as Record<string, string>;
     expect(firstHeaders['Idempotency-Key']).toBe('aaaa1111-1111-4111-8111-111111111111');
     expect(retryHeaders['Idempotency-Key']).toBe('aaaa1111-1111-4111-8111-111111111111');
   });
 
   it('validates note length up to 200 characters client-side', async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(createRefreshSessionResponse())
-      .mockResolvedValueOnce(createJsonResponse([WALLET_FIXTURE]));
+    const fetchSpy = mockAppFetch({
+      'GET /api/wallets': () => createJsonResponse([WALLET_FIXTURE]),
+    });
 
     renderTransferRoute();
 
@@ -272,7 +310,8 @@ describe('TransferPage', () => {
     await user.click(screen.getByRole('button', { name: 'Chuyển tiền' }));
 
     expect(screen.getByText('Ghi chú không được vượt quá 200 ký tự.')).toBeInTheDocument();
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(requestsFor(fetchSpy, 'GET', '/api/wallets')).toHaveLength(1);
+    expect(requestsFor(fetchSpy, 'POST', '/api/transfers')).toHaveLength(0);
   });
 
   it.each<{
@@ -326,10 +365,9 @@ describe('TransferPage', () => {
     'displays mapped Vietnamese message for $code and never raw backend message',
     async ({ code, status, expectedVietnamese }) => {
       const user = userEvent.setup();
-      vi.spyOn(globalThis, 'fetch')
-        .mockResolvedValueOnce(createRefreshSessionResponse())
-        .mockResolvedValueOnce(createJsonResponse([WALLET_FIXTURE]))
-        .mockResolvedValueOnce(
+      mockAppFetch({
+        'GET /api/wallets': () => createJsonResponse([WALLET_FIXTURE]),
+        'POST /api/transfers': () =>
           createJsonResponse(
             {
               timestamp: '2026-12-08T11:10:00Z',
@@ -341,7 +379,7 @@ describe('TransferPage', () => {
             },
             status,
           ),
-        );
+      });
 
       renderTransferRoute();
 
