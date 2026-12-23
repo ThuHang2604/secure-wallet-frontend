@@ -15,6 +15,12 @@ export function AdminNav() {
       >
         Giao dịch
       </NavLink>
+      <NavLink
+        to="/admin/audit-logs"
+        className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`.trim()}
+      >
+        Nhật ký
+      </NavLink>
     </nav>
   );
 }

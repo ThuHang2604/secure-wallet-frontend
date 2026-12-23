@@ -148,6 +148,43 @@ export interface AdminTransactionPage {
   totalPages: number;
 }
 
+export type AuditAction =
+  | 'REGISTER'
+  | 'LOGIN'
+  | 'TOP_UP'
+  | 'TRANSFER'
+  | 'LOGOUT'
+  | 'REFRESH_REUSE'
+  | 'PASSWORD_CHANGE'
+  | 'USER_LOCK'
+  | 'USER_UNLOCK'
+  | 'WALLET_LOCK'
+  | 'WALLET_UNLOCK';
+
+export type AuditOutcome = 'SUCCESS' | 'FAILURE';
+
+export interface AdminAuditItem {
+  action: AuditAction;
+  actorId: number | null;
+  actorUsername: string | null;
+  createdAt: string;
+  id: number;
+  outcome: AuditOutcome;
+  reason: string | null;
+  requestId: string;
+  targetId: number | null;
+  targetUsername: string | null;
+  transactionReference: string | null;
+}
+
+export interface AdminAuditPage {
+  items: AdminAuditItem[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
 export interface TransactionItem {
   amount: string;
   balanceAfter: string;

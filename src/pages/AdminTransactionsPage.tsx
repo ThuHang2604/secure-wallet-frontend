@@ -3,24 +3,17 @@ import { getErrorMessage } from '../api/errors';
 import type { AdminTransactionItem } from '../api/types';
 import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
+import { formatPerson } from '../features/admin/formatPerson';
 import { useAdminTransactionsQuery } from '../features/admin/queries';
+import { validateUserIdFilter } from '../features/admin/validation';
 import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS } from '../features/transaction/labels';
 import { formatVndBalance } from '../features/wallet/formatVnd';
 import { formatDateTime } from '../utils/formatDateTime';
 
 const PAGE_SIZE = 20;
-const USER_ID_PATTERN = /^[1-9]\d{0,17}$/;
-const USER_ID_ERROR = 'ID người dùng phải là số nguyên dương.';
-
-function formatPerson(username: string, userId: number): string {
-  return `${username} (#${userId})`;
-}
 
 function AdminTransactionRow({ transaction }: { transaction: AdminTransactionItem }) {
-  const sender =
-    transaction.senderUsername == null || transaction.senderId == null
-      ? '—'
-      : formatPerson(transaction.senderUsername, transaction.senderId);
+  const sender = formatPerson(transaction.senderUsername, transaction.senderId);
 
   return (
     <tr>
@@ -51,8 +44,9 @@ export function AdminTransactionsPage() {
     event.preventDefault();
     const trimmedReference = referenceText.trim();
     const trimmedUserId = userIdText.trim();
-    if (trimmedUserId && !USER_ID_PATTERN.test(trimmedUserId)) {
-      setUserIdError(USER_ID_ERROR);
+    const userIdValidationError = validateUserIdFilter(trimmedUserId);
+    if (userIdValidationError) {
+      setUserIdError(userIdValidationError);
       return;
     }
 

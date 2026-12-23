@@ -3,6 +3,7 @@ import { AppLayout } from '../components/AppLayout';
 import { DashboardPage } from '../pages/DashboardPage';
 import { HistoryPage } from '../pages/HistoryPage';
 import { AdminTransactionsPage } from '../pages/AdminTransactionsPage';
+import { AdminAuditLogsPage } from '../pages/AdminAuditLogsPage';
 import { LoginPage } from '../pages/LoginPage';
 import { ProfilePage } from '../pages/ProfilePage';
 import { RegisterPage } from '../pages/RegisterPage';
@@ -35,6 +36,7 @@ export function AppRoutes() {
           <Route element={<AdminRoute />}>
             <Route path="/admin/users" element={<AdminUsersPage />} />
             <Route path="/admin/transactions" element={<AdminTransactionsPage />} />
+            <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
           </Route>
         </Route>
       </Route>
