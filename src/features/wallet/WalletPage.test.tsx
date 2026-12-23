@@ -99,7 +99,7 @@ describe('WalletPage', () => {
     expect(within(nav).getByRole('link', { name: 'Chuyển tiền' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
 
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
     const [requestUrl, requestInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
     expect(requestUrl).toBe('http://localhost:8080/api/wallets');
     expect((requestInit.headers as Record<string, string>).Authorization).toBe(
