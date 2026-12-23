@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '../api/errors';
 import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
+import { PasswordField } from '../components/PasswordField';
 import { useLoginMutation } from '../features/auth/queries';
 import { useAuth } from '../features/auth/auth-context';
 import { validateLoginForm, type LoginFieldErrors } from '../features/auth/validation';
@@ -98,10 +99,9 @@ export function LoginPage() {
             disabled={loginMutation.isPending}
           />
 
-          <FormField
+          <PasswordField
             id="login-password"
             name="password"
-            type="password"
             label="Mật khẩu"
             placeholder="Nhập mật khẩu"
             autoComplete="current-password"
