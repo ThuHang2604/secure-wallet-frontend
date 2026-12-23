@@ -5,17 +5,9 @@ import { AdminLockForm } from '../components/AdminLockForm';
 import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
 import { useAdminUsersQuery, type AdminLockTarget } from '../features/admin/queries';
+import { formatDateTime } from '../utils/formatDateTime';
 
 const PAGE_SIZE = 20;
-
-const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
-
-function formatCreatedAt(createdAt: string): string {
-  return dateFormatter.format(new Date(createdAt));
-}
 
 function WalletStatusBadge({ status }: { status: WalletStatus | null | undefined }) {
   if (status == null) {
@@ -60,7 +52,7 @@ function AdminUserRow({
       </td>
       <td>{user.walletId == null ? '—' : <WalletStatusBadge status={user.walletStatus} />}</td>
       <td>
-        <time dateTime={user.createdAt}>{formatCreatedAt(user.createdAt)}</time>
+        <time dateTime={user.createdAt}>{formatDateTime(user.createdAt)}</time>
       </td>
       <td>
         {user.role === 'USER' ? (

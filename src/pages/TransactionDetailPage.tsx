@@ -1,26 +1,10 @@
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, getErrorMessage } from '../api/errors';
-import type { TransactionStatus, TransactionType } from '../api/types';
 import { Alert } from '../components/Alert';
 import { formatVndBalance } from '../features/wallet/formatVnd';
+import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS } from '../features/transaction/labels';
 import { useTransactionQuery } from '../features/transaction/queries';
-
-const TYPE_LABELS: Record<TransactionType, string> = {
-  TOP_UP: 'Nạp tiền',
-  TRANSFER: 'Chuyển tiền',
-};
-
-const STATUS_LABELS: Record<TransactionStatus, string> = {
-  PENDING: 'Đang xử lý',
-  COMPLETED: 'Hoàn tất',
-  FAILED: 'Thất bại',
-  REVERSED: 'Đã hoàn tiền',
-};
-
-const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
+import { formatDateTime } from '../utils/formatDateTime';
 
 export function TransactionDetailPage() {
   const { id = '' } = useParams();
@@ -71,13 +55,13 @@ export function TransactionDetailPage() {
               <dt>Ngày giao dịch</dt>
               <dd>
                 <time dateTime={transaction.createdAt}>
-                  {dateFormatter.format(new Date(transaction.createdAt))}
+                  {formatDateTime(transaction.createdAt)}
                 </time>
               </dd>
             </div>
             <div>
               <dt>Loại giao dịch</dt>
-              <dd>{TYPE_LABELS[transaction.type]}</dd>
+              <dd>{TRANSACTION_TYPE_LABELS[transaction.type]}</dd>
             </div>
             <div>
               <dt>Chiều giao dịch</dt>
@@ -103,7 +87,7 @@ export function TransactionDetailPage() {
             </div>
             <div>
               <dt>Trạng thái</dt>
-              <dd>{STATUS_LABELS[transaction.status]}</dd>
+              <dd>{TRANSACTION_STATUS_LABELS[transaction.status]}</dd>
             </div>
             <div>
               <dt>Mã tham chiếu</dt>
