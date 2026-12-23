@@ -1,6 +1,375 @@
 {
   "components" : {
     "schemas" : {
+      "AdminActionRequest" : {
+        "properties" : {
+          "reason" : {
+            "description" : "Why the admin is doing this. It is kept permanently in the audit log, so it must not contain personal data or secrets",
+            "example" : "Owner reported the device as stolen",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "^\\P{Cc}*$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "reason"
+        ],
+        "type" : "object"
+      },
+      "AdminAuditItem" : {
+        "properties" : {
+          "action" : {
+            "enum" : [
+              "REGISTER",
+              "LOGIN",
+              "TOP_UP",
+              "TRANSFER",
+              "LOGOUT",
+              "REFRESH_REUSE",
+              "PASSWORD_CHANGE",
+              "USER_LOCK",
+              "USER_UNLOCK",
+              "WALLET_LOCK",
+              "WALLET_UNLOCK"
+            ],
+            "type" : "string"
+          },
+          "actorId" : {
+            "description" : "The user who acted, as in the user list; null when no account matched, as for a login with an unknown email or a refused registration",
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "actorUsername" : {
+            "description" : "null when actorId is null",
+            "example" : "alice",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "Higher ids are newer",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "outcome" : {
+            "enum" : [
+              "SUCCESS",
+              "FAILURE"
+            ],
+            "type" : "string"
+          },
+          "reason" : {
+            "description" : "The reason the admin gave; null for events that are not admin actions",
+            "example" : "Owner reported the phone stolen",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "requestId" : {
+            "description" : "The X-Request-Id of the request, to find its log lines",
+            "type" : "string"
+          },
+          "targetId" : {
+            "description" : "The user an admin acted on; null for events that are not admin actions, and for a refused admin action whose target was not found",
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "targetUsername" : {
+            "description" : "null when targetId is null",
+            "example" : "bob",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "transactionReference" : {
+            "description" : "Set for a successful top-up or transfer; null otherwise",
+            "example" : "TX9F2C41D07A6B3E58",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "action",
+          "actorId",
+          "actorUsername",
+          "createdAt",
+          "id",
+          "outcome",
+          "reason",
+          "requestId",
+          "targetId",
+          "targetUsername",
+          "transactionReference"
+        ],
+        "type" : "object"
+      },
+      "AdminAuditPage" : {
+        "properties" : {
+          "items" : {
+            "description" : "Newest first",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminAuditItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "description" : "Starts at 0",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "AdminTransactionItem" : {
+        "properties" : {
+          "amount" : {
+            "description" : "Whole number of dong, never negative",
+            "example" : "150000",
+            "pattern" : "^[0-9]+$",
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "Public identifier of the transaction",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "recipientId" : {
+            "description" : "The receiving user's id, as in the user list; for a top-up, the wallet owner",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "recipientUsername" : {
+            "example" : "bob",
+            "type" : "string"
+          },
+          "reference" : {
+            "description" : "Short code users quote to support",
+            "example" : "TX9F2C41D07A6B3E58",
+            "type" : "string"
+          },
+          "senderId" : {
+            "description" : "The sending user's id, as in the user list; null for a top-up",
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "senderUsername" : {
+            "description" : "null for a top-up",
+            "example" : "alice",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "enum" : [
+              "PENDING",
+              "COMPLETED",
+              "FAILED",
+              "REVERSED"
+            ],
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [
+              "TOP_UP",
+              "TRANSFER"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "amount",
+          "createdAt",
+          "id",
+          "recipientId",
+          "recipientUsername",
+          "reference",
+          "status",
+          "type"
+        ],
+        "type" : "object"
+      },
+      "AdminTransactionPage" : {
+        "properties" : {
+          "items" : {
+            "description" : "Newest first",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminTransactionItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "description" : "Starts at 0",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
+      "AdminUserItem" : {
+        "properties" : {
+          "active" : {
+            "description" : "false while the account is locked",
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "displayName" : {
+            "description" : "null until the user chooses one",
+            "example" : "Nguyễn Thị Minh Khai",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "The id the user lock and unlock endpoints take",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "role" : {
+            "description" : "Only accounts with role USER can be locked",
+            "enum" : [
+              "USER",
+              "ADMIN"
+            ],
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "walletId" : {
+            "description" : "The id the wallet lock and unlock endpoints take; null if the account has no wallet",
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "walletStatus" : {
+            "description" : "null if the account has no wallet",
+            "enum" : [
+              "ACTIVE",
+              "LOCKED"
+            ],
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "active",
+          "createdAt",
+          "email",
+          "id",
+          "role",
+          "username"
+        ],
+        "type" : "object"
+      },
+      "AdminUserPage" : {
+        "properties" : {
+          "items" : {
+            "description" : "Highest id first",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminUserItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "description" : "Starts at 0",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalItems" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
+        "type" : "object"
+      },
       "ApiErrorResponse" : {
         "description" : "The body of every error response",
         "properties" : {
@@ -26,6 +395,8 @@
               "RECIPIENT_NOT_FOUND",
               "SAME_WALLET",
               "CURRENCY_MISMATCH",
+              "ADMIN_TARGET",
+              "STATE_UNCHANGED",
               "RATE_LIMITED",
               "INTERNAL_ERROR"
             ],
@@ -482,25 +853,92 @@
       "email" : "admin@ewallet.com",
       "name" : "E-Wallet Team"
     },
-    "description" : "Secure Digital Wallet Backend API (simulated, no real money).\n\n## Authentication\nCall `POST /api/auth/login`, then send `Authorization: Bearer <token>`. Access tokens expire (15 minutes by default). Login also sets a `refresh_token` cookie: on `UNAUTHENTICATED`, call `POST /api/auth/refresh` once, and log in again if that fails. A browser on another origin must send login, refresh and logout with `credentials: 'include'`. Do not send the header to register or login: an invalid or expired token is rejected there too.\n\n## Errors\nEvery error has the `ApiErrorResponse` body. Decide what to do and what to show from `code`, which is stable; `message` is English text that may change.\n\n| Status | Code | Meaning |\n|---|---|---|\n| 400 | `VALIDATION_ERROR` | A field is invalid; the message lists the problems |\n| 400 | `MALFORMED_REQUEST` | The body is missing or not valid JSON |\n| 400 | `BAD_REQUEST` | The request cannot be processed |\n| 401 | `INVALID_CREDENTIALS` | Wrong email or password at login (or the account is disabled), or wrong current password |\n| 401 | `UNAUTHENTICATED` | The token is missing, invalid or expired, or the account is disabled |\n| 403 | `ACCESS_DENIED` | The account's role, or the browser origin, is not allowed to do this |\n| 404 | `NOT_FOUND` | No such resource |\n| 405 | `METHOD_NOT_ALLOWED` | The path does not support this HTTP method |\n| 406 | `NOT_ACCEPTABLE` | No response in the requested format |\n| 409 | `CONFLICT` | The username or email is already taken |\n| 415 | `UNSUPPORTED_MEDIA_TYPE` | Send the body as application/json |\n| 409 | `IDEMPOTENCY_CONFLICT` | The Idempotency-Key was already used for a different request |\n| 422 | `WALLET_LOCKED` | A wallet involved is locked |\n| 422 | `LIMIT_EXCEEDED` | The amount is over the limit for one transaction |\n| 422 | `DAILY_LIMIT_EXCEEDED` | The amount would pass the daily limit |\n| 422 | `INSUFFICIENT_FUNDS` | The balance is too low |\n| 422 | `RECIPIENT_NOT_FOUND` | No user can receive money under that username |\n| 422 | `SAME_WALLET` | The sender and the recipient are the same |\n| 422 | `CURRENCY_MISMATCH` | The wallets use different currencies |\n| 429 | `RATE_LIMITED` | Too many requests; wait the seconds in Retry-After |\n| 500 | `INTERNAL_ERROR` | Unexpected server error; quote the requestId when reporting it |\n\n## Request IDs\nEvery response has an `X-Request-Id` header, repeated as `requestId` in error bodies. A client may send its own (1-64 characters of `A-Z a-z 0-9 . _ -`), otherwise one is generated.\n",
+    "description" : "Secure Digital Wallet Backend API (simulated, no real money).\n\n## Authentication\nCall `POST /api/auth/login`, then send `Authorization: Bearer <token>`. Access tokens expire (15 minutes by default). Login also sets a `refresh_token` cookie: on `UNAUTHENTICATED`, call `POST /api/auth/refresh` once, and log in again if that fails. A browser on another origin must send login, refresh and logout with `credentials: 'include'`. Do not send the header to register or login: an invalid or expired token is rejected there too.\n\n## Errors\nEvery error has the `ApiErrorResponse` body. Decide what to do and what to show from `code`, which is stable; `message` is English text that may change.\n\n| Status | Code | Meaning |\n|---|---|---|\n| 400 | `VALIDATION_ERROR` | A field is invalid; the message lists the problems |\n| 400 | `MALFORMED_REQUEST` | The body is missing or not valid JSON |\n| 400 | `BAD_REQUEST` | The request cannot be processed |\n| 401 | `INVALID_CREDENTIALS` | Wrong email or password at login (or the account is disabled), or wrong current password |\n| 401 | `UNAUTHENTICATED` | The token is missing, invalid or expired, or the account is disabled |\n| 403 | `ACCESS_DENIED` | The account's role, or the browser origin, is not allowed to do this |\n| 404 | `NOT_FOUND` | No such resource |\n| 405 | `METHOD_NOT_ALLOWED` | The path does not support this HTTP method |\n| 406 | `NOT_ACCEPTABLE` | No response in the requested format |\n| 409 | `CONFLICT` | The username or email is already taken |\n| 415 | `UNSUPPORTED_MEDIA_TYPE` | Send the body as application/json |\n| 409 | `IDEMPOTENCY_CONFLICT` | The Idempotency-Key was already used for a different request |\n| 422 | `WALLET_LOCKED` | A wallet involved is locked |\n| 422 | `LIMIT_EXCEEDED` | The amount is over the limit for one transaction |\n| 422 | `DAILY_LIMIT_EXCEEDED` | The amount would pass the daily limit |\n| 422 | `INSUFFICIENT_FUNDS` | The balance is too low |\n| 422 | `RECIPIENT_NOT_FOUND` | No user can receive money under that username |\n| 422 | `SAME_WALLET` | The sender and the recipient are the same |\n| 422 | `CURRENCY_MISMATCH` | The wallets use different currencies |\n| 422 | `ADMIN_TARGET` | Admin accounts and their wallets cannot be locked or unlocked |\n| 409 | `STATE_UNCHANGED` | The account or wallet is already in the requested state |\n| 429 | `RATE_LIMITED` | Too many requests; wait the seconds in Retry-After |\n| 500 | `INTERNAL_ERROR` | Unexpected server error; quote the requestId when reporting it |\n\n## Request IDs\nEvery response has an `X-Request-Id` header, repeated as `requestId` in error bodies. A client may send its own (1-64 characters of `A-Z a-z 0-9 . _ -`), otherwise one is generated.\n",
     "title" : "E-Wallet API",
     "version" : "v1.0"
   },
   "openapi" : "3.1.0",
   "paths" : {
-    "/api/admin/dashboard" : {
+    "/api/admin/audit-logs" : {
       "get" : {
-        "operationId" : "getAdminDashboard",
+        "description" : "Newest first. Both filters must match; with neither, every event is listed. Read only: the log cannot be changed, and reading it is not itself recorded.",
+        "operationId" : "listAuditEvents",
+        "parameters" : [
+          {
+            "description" : "A user id from the user list: events that user did or that were done to them. An unknown id gives an empty page",
+            "in" : "query",
+            "name" : "userId",
+            "required" : false,
+            "schema" : {
+              "format" : "int64",
+              "type" : "integer"
+            }
+          },
+          {
+            "description" : "Only this action",
+            "in" : "query",
+            "name" : "action",
+            "required" : false,
+            "schema" : {
+              "enum" : [
+                "REGISTER",
+                "LOGIN",
+                "TOP_UP",
+                "TRANSFER",
+                "LOGOUT",
+                "REFRESH_REUSE",
+                "PASSWORD_CHANGE",
+                "USER_LOCK",
+                "USER_UNLOCK",
+                "WALLET_LOCK",
+                "WALLET_UNLOCK"
+              ],
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Starts at 0",
+            "in" : "query",
+            "name" : "page",
+            "required" : false,
+            "schema" : {
+              "default" : 0,
+              "minimum" : 0,
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "size",
+            "required" : false,
+            "schema" : {
+              "default" : 20,
+              "maximum" : 50,
+              "minimum" : 1,
+              "type" : "integer"
+            }
+          }
+        ],
         "responses" : {
           "200" : {
             "content" : {
-              "text/plain" : {
+              "application/json" : {
                 "schema" : {
-                  "type" : "string"
+                  "$ref" : "#/components/schemas/AdminAuditPage"
                 }
               }
             },
-            "description" : "Dashboard"
+            "description" : "One page"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`BAD_REQUEST`: The request cannot be processed"
           },
           "401" : {
             "content" : {
@@ -533,7 +971,674 @@
             "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
           }
         },
-        "summary" : "Admin dashboard (ADMIN role only)",
+        "summary" : "Read the audit log (ADMIN role only)",
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/api/admin/transactions" : {
+      "get" : {
+        "description" : "Newest first. Both filters must match; with neither, every transaction is listed. The note users attach to a transfer is not shown.",
+        "operationId" : "listTransactions",
+        "parameters" : [
+          {
+            "description" : "The exact reference, ignoring case. Leading and trailing spaces are ignored; empty means no filter",
+            "in" : "query",
+            "name" : "reference",
+            "required" : false,
+            "schema" : {
+              "example" : "TX9F2C41D07A6B3E58",
+              "maxLength" : 32,
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "A user id from the user list: transactions that user sent or received, top-ups included. An unknown id gives an empty page",
+            "in" : "query",
+            "name" : "userId",
+            "required" : false,
+            "schema" : {
+              "format" : "int64",
+              "type" : "integer"
+            }
+          },
+          {
+            "description" : "Starts at 0",
+            "in" : "query",
+            "name" : "page",
+            "required" : false,
+            "schema" : {
+              "default" : 0,
+              "minimum" : 0,
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "size",
+            "required" : false,
+            "schema" : {
+              "default" : 20,
+              "maximum" : 50,
+              "minimum" : 1,
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminTransactionPage"
+                }
+              }
+            },
+            "description" : "One page"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ACCESS_DENIED`: The account's role, or the browser origin, is not allowed to do this"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "Look up transactions by reference or by user (ADMIN role only)",
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/api/admin/users" : {
+      "get" : {
+        "description" : "Highest id first. Gives the user id and wallet id that the lock and unlock endpoints take. The list includes admin accounts, which cannot be locked.",
+        "operationId" : "listUsers",
+        "parameters" : [
+          {
+            "description" : "Part of the username or email, ignoring case. Leading and trailing spaces are ignored; empty lists everyone",
+            "in" : "query",
+            "name" : "query",
+            "required" : false,
+            "schema" : {
+              "maxLength" : 254,
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Starts at 0",
+            "in" : "query",
+            "name" : "page",
+            "required" : false,
+            "schema" : {
+              "default" : 0,
+              "minimum" : 0,
+              "type" : "integer"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "size",
+            "required" : false,
+            "schema" : {
+              "default" : 20,
+              "maximum" : 50,
+              "minimum" : 1,
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminUserPage"
+                }
+              }
+            },
+            "description" : "One page"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ACCESS_DENIED`: The account's role, or the browser origin, is not allowed to do this"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "List and search user accounts (ADMIN role only)",
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/api/admin/users/{id}/lock" : {
+      "post" : {
+        "description" : "The user can no longer log in, and every session ends at once, access tokens included. Only accounts with role USER can be locked.",
+        "operationId" : "lockUser",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "int64",
+              "type" : "integer"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminActionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Locked"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`MALFORMED_REQUEST`: The body is missing or not valid JSON\n\n`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ACCESS_DENIED`: The account's role, or the browser origin, is not allowed to do this"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`NOT_FOUND`: No such resource"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`STATE_UNCHANGED`: The account or wallet is already in the requested state"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNSUPPORTED_MEDIA_TYPE`: Send the body as application/json"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ADMIN_TARGET`: Admin accounts and their wallets cannot be locked or unlocked"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "Lock a user account (ADMIN role only)",
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/api/admin/users/{id}/unlock" : {
+      "post" : {
+        "description" : "The user can log in again. Sessions ended by the lock stay ended.",
+        "operationId" : "unlockUser",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "int64",
+              "type" : "integer"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminActionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Unlocked"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`MALFORMED_REQUEST`: The body is missing or not valid JSON\n\n`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ACCESS_DENIED`: The account's role, or the browser origin, is not allowed to do this"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`NOT_FOUND`: No such resource"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`STATE_UNCHANGED`: The account or wallet is already in the requested state"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNSUPPORTED_MEDIA_TYPE`: Send the body as application/json"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ADMIN_TARGET`: Admin accounts and their wallets cannot be locked or unlocked"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "Unlock a user account (ADMIN role only)",
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/api/admin/wallets/{walletId}/lock" : {
+      "post" : {
+        "description" : "Money can no longer move in or out; the balance stays as it is. The owner can still log in and see the wallet. Only wallets of accounts with role USER can be locked.",
+        "operationId" : "lockWallet",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "walletId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminActionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Locked"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`MALFORMED_REQUEST`: The body is missing or not valid JSON\n\n`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ACCESS_DENIED`: The account's role, or the browser origin, is not allowed to do this"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`NOT_FOUND`: No such resource"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`STATE_UNCHANGED`: The account or wallet is already in the requested state"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNSUPPORTED_MEDIA_TYPE`: Send the body as application/json"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ADMIN_TARGET`: Admin accounts and their wallets cannot be locked or unlocked"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "Lock a wallet (ADMIN role only)",
+        "tags" : [
+          "admin-controller"
+        ]
+      }
+    },
+    "/api/admin/wallets/{walletId}/unlock" : {
+      "post" : {
+        "description" : "Money can move again.",
+        "operationId" : "unlockWallet",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "walletId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminActionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Unlocked"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`VALIDATION_ERROR`: A field is invalid; the message lists the problems\n\n`MALFORMED_REQUEST`: The body is missing or not valid JSON\n\n`BAD_REQUEST`: The request cannot be processed"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNAUTHENTICATED`: The token is missing, invalid or expired, or the account is disabled"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ACCESS_DENIED`: The account's role, or the browser origin, is not allowed to do this"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`NOT_FOUND`: No such resource"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`STATE_UNCHANGED`: The account or wallet is already in the requested state"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`UNSUPPORTED_MEDIA_TYPE`: Send the body as application/json"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`ADMIN_TARGET`: Admin accounts and their wallets cannot be locked or unlocked"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description" : "`INTERNAL_ERROR`: Unexpected server error; quote the requestId when reporting it"
+          }
+        },
+        "summary" : "Unlock a wallet (ADMIN role only)",
         "tags" : [
           "admin-controller"
         ]
@@ -638,7 +1743,7 @@
     },
     "/api/auth/logout" : {
       "post" : {
-        "description" : "Takes the refresh_token cookie and clears it. Succeeds even with no session. Access tokens already issued work until they expire.",
+        "description" : "Takes the refresh_token cookie and clears it. Succeeds even with no session. The session's access tokens stop working at once.",
         "operationId" : "logout",
         "responses" : {
           "204" : {
@@ -1293,7 +2398,7 @@
     },
     "/api/users/me/password" : {
       "patch" : {
-        "description" : "This session stays; every other session can no longer refresh, though access tokens it already has work until they expire. A wrong current password is INVALID_CREDENTIALS, which does not mean this session has ended.",
+        "description" : "This session stays; every other session ends at once, its access tokens included. A wrong current password is INVALID_CREDENTIALS, which does not mean this session has ended.",
         "operationId" : "changePassword",
         "requestBody" : {
           "content" : {
