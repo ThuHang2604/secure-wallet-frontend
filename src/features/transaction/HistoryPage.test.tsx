@@ -53,17 +53,49 @@ function createJsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function mockFetchResponses(...responses: Response[]) {
-  const fetchSpy = vi.spyOn(globalThis, 'fetch');
-  fetchSpy.mockResolvedValueOnce(
-    createJsonResponse({
-      token: 'history-jwt-token',
-      username: 'alice',
-      email: 'alice@example.com',
-    }),
+type FetchResponseFactory = () => Response | Promise<Response>;
+type FetchRoute = FetchResponseFactory | FetchResponseFactory[];
+
+function mockAppFetch(routes: Record<string, FetchRoute>) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? 'GET';
+    if (url.pathname === '/api/auth/refresh' && method === 'POST') {
+      return Promise.resolve(
+        createJsonResponse({
+          token: 'history-jwt-token',
+          username: 'alice',
+          email: 'alice@example.com',
+        }),
+      );
+    }
+    if (url.pathname === '/api/auth/me' && method === 'GET') {
+      return Promise.resolve(
+        createJsonResponse({
+          username: 'alice',
+          email: 'alice@example.com',
+          role: 'USER',
+        }),
+      );
+    }
+
+    const route = routes[`${method} ${url.pathname}`];
+    if (!route) {
+      throw new Error(`Unexpected request: ${url.toString()}`);
+    }
+    const responseFactory = Array.isArray(route) ? route.shift() : route;
+    if (!responseFactory) {
+      throw new Error(`Unexpected extra request: ${url.toString()}`);
+    }
+    return Promise.resolve(responseFactory());
+  });
+}
+
+function requestsFor(fetchSpy: ReturnType<typeof mockAppFetch>, method: string, pathname: string) {
+  return fetchSpy.mock.calls.filter(
+    ([input, init]) =>
+      new URL(String(input)).pathname === pathname && (init?.method ?? 'GET') === method,
   );
-  responses.forEach((response) => fetchSpy.mockResolvedValueOnce(response));
-  return fetchSpy;
 }
 
 const TRANSACTION_FIXTURE = {
@@ -95,7 +127,9 @@ describe('HistoryPage', () => {
   });
 
   it('renders transaction rows with formatted amount, direction, counterparty and plain-text note', async () => {
-    const fetchSpy = mockFetchResponses(createJsonResponse(createTransactionPage()));
+    const fetchSpy = mockAppFetch({
+      'GET /api/transactions': () => createJsonResponse(createTransactionPage()),
+    });
 
     renderHistoryRoute();
 
@@ -109,19 +143,19 @@ describe('HistoryPage', () => {
       'href',
       `/history/${TRANSACTION_FIXTURE.id}`,
     );
-    const transactionRequests = fetchSpy.mock.calls.filter(([url]) =>
-      String(url).includes('/api/transactions'),
-    );
+    const transactionRequests = requestsFor(fetchSpy, 'GET', '/api/transactions');
     expect(transactionRequests).toHaveLength(1);
     expect(transactionRequests[0][0]).toBe('http://localhost:8080/api/transactions?page=0&size=20');
   });
 
   it('updates the request when the type filter changes and restarts at page zero', async () => {
     const user = userEvent.setup();
-    const fetchSpy = mockFetchResponses(
-      createJsonResponse(createTransactionPage([], 1, 2)),
-      createJsonResponse(createTransactionPage([], 0, 1)),
-    );
+    const fetchSpy = mockAppFetch({
+      'GET /api/transactions': [
+        () => createJsonResponse(createTransactionPage([], 1, 2)),
+        () => createJsonResponse(createTransactionPage([], 0, 1)),
+      ],
+    });
 
     renderHistoryRoute();
 
@@ -129,9 +163,7 @@ describe('HistoryPage', () => {
     await user.selectOptions(screen.getByLabelText('Loại giao dịch'), 'TOP_UP');
 
     await screen.findByText('Chưa có giao dịch nào.');
-    const transactionRequests = fetchSpy.mock.calls.filter(([url]) =>
-      String(url).includes('/api/transactions'),
-    );
+    const transactionRequests = requestsFor(fetchSpy, 'GET', '/api/transactions');
     expect(transactionRequests).toHaveLength(2);
     expect(transactionRequests[1][0]).toBe(
       'http://localhost:8080/api/transactions?page=0&size=20&type=TOP_UP',
@@ -140,16 +172,19 @@ describe('HistoryPage', () => {
 
   it('requests the next server page and uses totalPages to disable paging controls', async () => {
     const user = userEvent.setup();
-    const fetchSpy = mockFetchResponses(
-      createJsonResponse(createTransactionPage([TRANSACTION_FIXTURE], 0, 2)),
-      createJsonResponse(
-        createTransactionPage(
-          [{ ...TRANSACTION_FIXTURE, id: '660e8400-e29b-41d4-a716-446655440111' }],
-          1,
-          2,
-        ),
-      ),
-    );
+    const fetchSpy = mockAppFetch({
+      'GET /api/transactions': [
+        () => createJsonResponse(createTransactionPage([TRANSACTION_FIXTURE], 0, 2)),
+        () =>
+          createJsonResponse(
+            createTransactionPage(
+              [{ ...TRANSACTION_FIXTURE, id: '660e8400-e29b-41d4-a716-446655440111' }],
+              1,
+              2,
+            ),
+          ),
+      ],
+    });
 
     renderHistoryRoute();
 
@@ -159,15 +194,16 @@ describe('HistoryPage', () => {
 
     expect(await screen.findByText('Trang 2 / 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Trang sau' })).toBeDisabled();
-    const transactionRequests = fetchSpy.mock.calls.filter(([url]) =>
-      String(url).includes('/api/transactions'),
-    );
+    const transactionRequests = requestsFor(fetchSpy, 'GET', '/api/transactions');
     expect(transactionRequests).toHaveLength(2);
     expect(transactionRequests[1][0]).toBe('http://localhost:8080/api/transactions?page=1&size=20');
   });
 
   it('renders the transaction detail fields', async () => {
-    mockFetchResponses(createJsonResponse(TRANSACTION_FIXTURE));
+    mockAppFetch({
+      [`GET /api/transactions/${TRANSACTION_FIXTURE.id}`]: () =>
+        createJsonResponse(TRANSACTION_FIXTURE),
+    });
 
     renderHistoryRoute([`/history/${TRANSACTION_FIXTURE.id}`]);
 
@@ -179,19 +215,20 @@ describe('HistoryPage', () => {
   });
 
   it('shows the specific not-found message for an unknown transaction', async () => {
-    mockFetchResponses(
-      createJsonResponse(
-        {
-          timestamp: '2026-12-08T10:00:00Z',
-          status: 404,
-          code: 'NOT_FOUND',
-          message: 'Raw backend not found message',
-          path: `/api/transactions/${TRANSACTION_FIXTURE.id}`,
-          requestId: 'req-transaction-not-found',
-        },
-        404,
-      ),
-    );
+    mockAppFetch({
+      [`GET /api/transactions/${TRANSACTION_FIXTURE.id}`]: () =>
+        createJsonResponse(
+          {
+            timestamp: '2026-12-08T10:00:00Z',
+            status: 404,
+            code: 'NOT_FOUND',
+            message: 'Raw backend not found message',
+            path: `/api/transactions/${TRANSACTION_FIXTURE.id}`,
+            requestId: 'req-transaction-not-found',
+          },
+          404,
+        ),
+    });
 
     renderHistoryRoute([`/history/${TRANSACTION_FIXTURE.id}`]);
 
