@@ -4,6 +4,7 @@ import type { AdminUserItem, WalletStatus } from '../api/types';
 import { AdminLockForm } from '../components/AdminLockForm';
 import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
+import { Icon } from '../components/Icon';
 import { useAdminUsersQuery, type AdminLockTarget } from '../features/admin/queries';
 import { formatDateTime } from '../utils/formatDateTime';
 
@@ -72,7 +73,10 @@ function AdminUserRow({
                 })
               }
             >
-              {accountAction === 'lock' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+              <Icon name={accountAction === 'lock' ? 'userLock' : 'userUnlock'} />
+              <span className="row-action-label">
+                {accountAction === 'lock' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+              </span>
             </button>
             {walletId != null && walletStatus != null ? (
               <button
@@ -87,7 +91,10 @@ function AdminUserRow({
                   })
                 }
               >
-                {walletAction === 'lock' ? 'Khóa ví' : 'Mở khóa ví'}
+                <Icon name={walletAction === 'lock' ? 'walletLock' : 'walletUnlock'} />
+                <span className="row-action-label">
+                  {walletAction === 'lock' ? 'Khóa ví' : 'Mở khóa ví'}
+                </span>
               </button>
             ) : null}
           </div>

@@ -10,6 +10,12 @@ const ICON_PATHS = {
   topUp: 'M12 5v14M5 12h14',
   incoming: 'M12 5v14M6 13l6 6 6-6',
   outgoing: 'M12 19V5M6 11l6-6 6 6',
+  userLock:
+    'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M3 21c0-4 3-6 7-6h1M14 17h8v5h-8zM16 17v-2a2 2 0 0 1 4 0v2',
+  userUnlock:
+    'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M3 21c0-4 3-6 7-6h1M14 17h8v5h-8zM16 17v-3a2 2 0 0 1 3.9-.6',
+  walletLock: 'M20 10V8a1 1 0 0 0-1-1H4v12h7M4 7l11-3v3M14 17h8v5h-8zM16 17v-2a2 2 0 0 1 4 0v2',
+  walletUnlock: 'M20 10V8a1 1 0 0 0-1-1H4v12h7M4 7l11-3v3M14 17h8v5h-8zM16 17v-3a2 2 0 0 1 3.9-.6',
   audit: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',
 };
 
