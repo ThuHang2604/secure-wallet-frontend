@@ -129,6 +129,53 @@ describe('LoginPage', () => {
     });
   });
 
+  it('masks a revealed password again while the login request is pending', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockLoginFetch(() => new Promise<Response>(() => {}));
+
+    renderApp(['/login']);
+
+    const passwordInput = await screen.findByLabelText('Mật khẩu');
+    await user.type(screen.getByLabelText('Email'), 'alice@example.com');
+    await user.type(passwordInput, 'StrongPass123');
+    await user.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    expect(requestsTo(fetchSpy, '/api/auth/login')).toHaveLength(1);
+    expect(passwordInput).toHaveAttribute('type', 'password');
+    expect(screen.getByRole('button', { name: 'Hiện mật khẩu' })).toBeDisabled();
+  });
+
+  it('shows and hides the password on login and registration without submitting', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockLoginFetch(() => Promise.reject(new Error('Login was submitted')));
+
+    renderApp(['/login']);
+
+    async function expectPasswordToggleWorks() {
+      const passwordInput = await screen.findByLabelText('Mật khẩu');
+      expect(passwordInput).toHaveAttribute('type', 'password');
+      await user.type(passwordInput, 'StrongPass123');
+
+      await user.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
+      expect(passwordInput).toHaveAttribute('type', 'text');
+      expect(passwordInput).toHaveValue('StrongPass123');
+
+      await user.click(screen.getByRole('button', { name: 'Ẩn mật khẩu' }));
+      expect(passwordInput).toHaveAttribute('type', 'password');
+    }
+
+    await expectPasswordToggleWorks();
+    await user.click(screen.getByRole('link', { name: 'Đăng ký ngay' }));
+    await screen.findByRole('heading', { name: 'Đăng ký tài khoản' });
+    await expectPasswordToggleWorks();
+
+    // Only the session refresh at startup was sent.
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('displays mapped Vietnamese error message and never raw backend message on failure', async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, 'fetch')

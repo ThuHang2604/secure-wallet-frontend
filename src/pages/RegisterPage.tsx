@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '../api/errors';
 import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
+import { PasswordField } from '../components/PasswordField';
 import { useRegisterMutation } from '../features/auth/queries';
 import { validateRegisterForm, type RegisterFieldErrors } from '../features/auth/validation';
 
@@ -107,10 +108,9 @@ export function RegisterPage() {
             disabled={registerMutation.isPending}
           />
 
-          <FormField
+          <PasswordField
             id="register-password"
             name="password"
-            type="password"
             label="Mật khẩu"
             placeholder="Tối thiểu 8 ký tự"
             autoComplete="new-password"

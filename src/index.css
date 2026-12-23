@@ -475,6 +475,49 @@ a {
     box-shadow 0.15s ease;
 }
 
+.form-control {
+  position: relative;
+}
+
+.form-control:has(.password-toggle) .form-input {
+  padding-right: 3.25rem;
+}
+
+/* Edge adds its own reveal button, which would sit next to ours. */
+.form-input::-ms-reveal {
+  display: none;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 0;
+  right: 0.125rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.password-toggle:hover:not(:disabled) {
+  color: var(--primary);
+}
+
+.password-toggle:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: -3px;
+}
+
+.password-toggle:disabled {
+  cursor: not-allowed;
+}
+
 .form-input-amount {
   min-height: 3.75rem;
   font-size: 1.5rem;
