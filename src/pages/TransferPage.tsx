@@ -5,6 +5,7 @@ import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
 import { TransactionResultAlert } from '../components/TransactionResultAlert';
 import { VndAmountField } from '../components/VndAmountField';
+import { WalletStatusBadge } from '../components/WalletStatusBadge';
 import { useTransferMutation } from '../features/transfer/queries';
 import { formatVndBalance } from '../features/wallet/formatVnd';
 import { useWalletsQuery } from '../features/wallet/queries';
@@ -76,7 +77,7 @@ export function TransferPage() {
   };
 
   return (
-    <section className="dashboard">
+    <section className="dashboard page-narrow">
       <div className="dashboard-header">
         <div>
           <h1 className="page-title">Chuyển tiền</h1>
@@ -118,13 +119,7 @@ export function TransferPage() {
                 {formatVndBalance(selectedWallet.balance)}
               </strong>
             </div>
-            <span
-              className={`status-badge ${
-                selectedWallet.status === 'ACTIVE' ? 'status-badge-active' : 'status-badge-locked'
-              }`}
-            >
-              {selectedWallet.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đang bị khóa'}
-            </span>
+            <WalletStatusBadge status={selectedWallet.status} />
           </div>
 
           {lastTransfer ? (
@@ -222,15 +217,13 @@ export function TransferPage() {
               ) : null}
             </div>
 
-            <div>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={transferMutation.isPending}
-              >
-                {transferMutation.isPending ? 'Đang chuyển tiền...' : 'Chuyển tiền'}
-              </button>
-            </div>
+            <button
+              type="submit"
+              className="btn btn-primary btn-full"
+              disabled={transferMutation.isPending}
+            >
+              {transferMutation.isPending ? 'Đang chuyển tiền...' : 'Chuyển tiền'}
+            </button>
           </form>
         </div>
       ) : null}

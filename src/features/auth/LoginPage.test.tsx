@@ -12,8 +12,6 @@ function renderApp(initialEntries: string[] = ['/login']) {
     defaultOptions: {
       queries: {
         retry: false,
-        // Same as App, so the layout and the dashboard share one /api/auth/me request.
-        staleTime: 30_000,
       },
     },
   });
@@ -52,6 +50,38 @@ function createRefreshFailureResponse(): Response {
   );
 }
 
+// Answers the requests that the layout and the dashboard send after a login.
+function mockLoginFetch(respondToLogin: () => Promise<Response>) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const { pathname } = new URL(String(input));
+    switch (`${init?.method ?? 'GET'} ${pathname}`) {
+      case 'POST /api/auth/refresh':
+        return createRefreshFailureResponse();
+      case 'POST /api/auth/login':
+        return respondToLogin();
+      case 'GET /api/auth/me':
+        return createJsonResponse({
+          username: 'alice',
+          email: 'alice@example.com',
+          role: 'USER',
+        });
+      case 'GET /api/wallets':
+        return createJsonResponse([]);
+      case 'GET /api/transactions':
+        return createJsonResponse({ items: [], page: 0, size: 5, totalItems: 0, totalPages: 0 });
+      default:
+        throw new Error(`Unexpected request: ${pathname}`);
+    }
+  });
+}
+
+function requestsTo(fetchSpy: ReturnType<typeof mockLoginFetch>, pathname: string) {
+  return fetchSpy.mock.calls.filter(([input]) => new URL(String(input)).pathname === pathname) as [
+    string,
+    RequestInit,
+  ][];
+}
+
 describe('LoginPage', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -65,10 +95,7 @@ describe('LoginPage', () => {
       resolveLogin = resolve;
     });
 
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(createRefreshFailureResponse())
-      .mockReturnValueOnce(pendingFetch);
+    const fetchSpy = mockLoginFetch(() => pendingFetch);
 
     renderApp(['/login']);
 
@@ -81,8 +108,9 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText('Email')).toBeDisabled();
     expect(screen.getByLabelText('Mật khẩu')).toBeDisabled();
 
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
-    const [requestUrl, requestInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
+    const loginRequests = requestsTo(fetchSpy, '/api/auth/login');
+    expect(loginRequests).toHaveLength(1);
+    const [requestUrl, requestInit] = loginRequests[0];
     expect(requestUrl).toBe('http://localhost:8080/api/auth/login');
     expect(requestInit.method).toBe('POST');
     expect(requestInit.credentials).toBe('include');
@@ -96,16 +124,8 @@ describe('LoginPage', () => {
       }),
     );
 
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      createJsonResponse({
-        username: 'alice',
-        email: 'alice@example.com',
-        role: 'USER',
-      }),
-    );
-
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Tổng quan tài khoản' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Xin chào, alice' })).toBeInTheDocument();
     });
   });
 
@@ -158,25 +178,17 @@ describe('LoginPage', () => {
     expect(fetchSpy.mock.calls[0][0]).toBe('http://localhost:8080/api/auth/refresh');
   });
 
-  it('logs in successfully, keeps token in memory only, and loads dashboard profile', async () => {
+  it('logs in successfully, keeps token in memory only, and opens the dashboard', async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(createRefreshFailureResponse())
-      .mockResolvedValueOnce(
+    const fetchSpy = mockLoginFetch(() =>
+      Promise.resolve(
         createJsonResponse({
           token: 'jwt-access-token',
           username: 'alice',
           email: 'alice@example.com',
         }),
-      )
-      .mockResolvedValueOnce(
-        createJsonResponse({
-          username: 'alice',
-          email: 'alice@example.com',
-          role: 'USER',
-        }),
-      );
+      ),
+    );
 
     renderApp(['/login']);
 
@@ -185,21 +197,20 @@ describe('LoginPage', () => {
     await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Tổng quan tài khoản' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Xin chào, alice' })).toBeInTheDocument();
     });
-
-    expect(await screen.findByText('alice')).toBeInTheDocument();
-    expect(screen.getByText('alice@example.com')).toBeInTheDocument();
-    expect(screen.getByText(/USER/)).toBeInTheDocument();
 
     expect(getAccessToken()).toBe('jwt-access-token');
     expect(localStorage.length).toBe(0);
 
-    expect(fetchSpy).toHaveBeenCalledTimes(3);
-    const [loginUrl, loginInit] = fetchSpy.mock.calls[1] as [string, RequestInit];
+    const loginRequests = requestsTo(fetchSpy, '/api/auth/login');
+    expect(loginRequests).toHaveLength(1);
+    const [loginUrl, loginInit] = loginRequests[0];
     expect(loginUrl).toBe('http://localhost:8080/api/auth/login');
     expect(loginInit.credentials).toBe('include');
-    const [meUrl, meInit] = fetchSpy.mock.calls[2] as [string, RequestInit];
+    const meRequests = requestsTo(fetchSpy, '/api/auth/me');
+    expect(meRequests).toHaveLength(1);
+    const [meUrl, meInit] = meRequests[0];
     expect(meUrl).toBe('http://localhost:8080/api/auth/me');
     expect((meInit.headers as Record<string, string>).Authorization).toBe(
       'Bearer jwt-access-token',

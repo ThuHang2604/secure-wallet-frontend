@@ -1,25 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { getErrorMessage } from '../api/errors';
-import type { TransactionResponse, WalletStatus } from '../api/types';
+import type { TransactionResponse } from '../api/types';
 import { Alert } from '../components/Alert';
 import { TransactionResultAlert } from '../components/TransactionResultAlert';
 import { VndAmountField } from '../components/VndAmountField';
+import { WalletStatusBadge } from '../components/WalletStatusBadge';
 import { formatVndBalance } from '../features/wallet/formatVnd';
 import { useTopUpMutation, useWalletsQuery } from '../features/wallet/queries';
 import { useIdempotencyKey } from '../features/wallet/useIdempotencyKey';
 import { validateWholeVndAmount } from '../features/wallet/validation';
-
-const WALLET_STATUS_META: Record<WalletStatus, { label: string; className: string }> = {
-  ACTIVE: {
-    label: 'Đang hoạt động',
-    className: 'status-badge status-badge-active',
-  },
-  LOCKED: {
-    label: 'Đang bị khóa',
-    className: 'status-badge status-badge-locked',
-  },
-};
 
 export function WalletPage() {
   const { data: wallets, isLoading, isError, error, refetch } = useWalletsQuery();
@@ -69,15 +58,12 @@ export function WalletPage() {
   };
 
   return (
-    <section className="dashboard">
-      <div className="dashboard-header page-header-actions">
+    <section className="dashboard page-narrow">
+      <div className="dashboard-header">
         <div>
           <h1 className="page-title">Ví của tôi</h1>
           <p className="page-subtitle">Theo dõi số dư và nạp tiền vào ví VND mô phỏng của bạn</p>
         </div>
-        <Link to="/transfer" className="btn btn-secondary btn-link">
-          Chuyển tiền
-        </Link>
       </div>
 
       {isLoading ? (
@@ -111,32 +97,19 @@ export function WalletPage() {
       {wallets && wallets.length > 0 ? (
         <>
           <div className="wallet-grid">
-            {wallets.map((wallet) => {
-              const statusMeta = WALLET_STATUS_META[wallet.status];
-
-              return (
-                <article key={wallet.id} className="card wallet-card">
-                  <div className="wallet-card-header">
-                    <div>
-                      <span className="wallet-currency-label">Ví {wallet.currency}</span>
-                      <h2 className="wallet-balance">{formatVndBalance(wallet.balance)}</h2>
-                    </div>
-                    <span className={statusMeta.className}>{statusMeta.label}</span>
-                  </div>
-
-                  <dl className="wallet-meta">
-                    <div className="wallet-meta-item">
-                      <dt>Mã ví công khai</dt>
-                      <dd className="mono-text">{wallet.id}</dd>
-                    </div>
-                    <div className="wallet-meta-item">
-                      <dt>Loại tiền tệ</dt>
-                      <dd>{wallet.currency}</dd>
-                    </div>
-                  </dl>
-                </article>
-              );
-            })}
+            {wallets.map((wallet) => (
+              <article key={wallet.id} className="wallet-card">
+                <div>
+                  <p>Ví {wallet.currency}</p>
+                  <h2 className="balance-value">{formatVndBalance(wallet.balance)}</h2>
+                  <WalletStatusBadge status={wallet.status} />
+                </div>
+                <dl className="wallet-id">
+                  <dt>Mã ví</dt>
+                  <dd className="mono-text">{wallet.id}</dd>
+                </dl>
+              </article>
+            ))}
           </div>
 
           <div className="card stack-sm">
@@ -192,15 +165,13 @@ export function WalletPage() {
                 disabled={topUpMutation.isPending}
               />
 
-              <div>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={topUpMutation.isPending}
-                >
-                  {topUpMutation.isPending ? 'Đang nạp tiền...' : 'Nạp tiền'}
-                </button>
-              </div>
+              <button
+                type="submit"
+                className="btn btn-primary btn-full"
+                disabled={topUpMutation.isPending}
+              >
+                {topUpMutation.isPending ? 'Đang nạp tiền...' : 'Nạp tiền'}
+              </button>
             </form>
           </div>
         </>

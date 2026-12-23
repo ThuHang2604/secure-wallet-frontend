@@ -28,6 +28,7 @@ export function VndAmountField({
       <FormField
         id={id}
         name="amount"
+        className="form-input-amount"
         type="text"
         inputMode="numeric"
         autoComplete="off"
