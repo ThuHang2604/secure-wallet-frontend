@@ -1,33 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getErrorMessage } from '../api/errors';
-import type { TransactionItem, TransactionStatus, TransactionType } from '../api/types';
+import type { TransactionItem, TransactionType } from '../api/types';
 import { Alert } from '../components/Alert';
+import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS } from '../features/transaction/labels';
 import { formatVndBalance } from '../features/wallet/formatVnd';
 import { useTransactionsQuery } from '../features/transaction/queries';
+import { formatDateTime } from '../utils/formatDateTime';
 
 const PAGE_SIZE = 20;
-
-const TYPE_LABELS: Record<TransactionType, string> = {
-  TOP_UP: 'Nạp tiền',
-  TRANSFER: 'Chuyển tiền',
-};
-
-const STATUS_LABELS: Record<TransactionStatus, string> = {
-  PENDING: 'Đang xử lý',
-  COMPLETED: 'Hoàn tất',
-  FAILED: 'Thất bại',
-  REVERSED: 'Đã hoàn tiền',
-};
-
-const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
-
-function formatTransactionDate(createdAt: string): string {
-  return dateFormatter.format(new Date(createdAt));
-}
 
 function TransactionRow({ transaction }: { transaction: TransactionItem }) {
   const isIncoming = transaction.direction === 'IN';
@@ -36,12 +17,10 @@ function TransactionRow({ transaction }: { transaction: TransactionItem }) {
     <tr>
       <td>
         <Link to={`/history/${encodeURIComponent(transaction.id)}`}>
-          <time dateTime={transaction.createdAt}>
-            {formatTransactionDate(transaction.createdAt)}
-          </time>
+          <time dateTime={transaction.createdAt}>{formatDateTime(transaction.createdAt)}</time>
         </Link>
       </td>
-      <td>{TYPE_LABELS[transaction.type]}</td>
+      <td>{TRANSACTION_TYPE_LABELS[transaction.type]}</td>
       <td>
         <span className={isIncoming ? 'transaction-incoming' : 'transaction-outgoing'}>
           {isIncoming ? '+' : '−'}
@@ -50,7 +29,7 @@ function TransactionRow({ transaction }: { transaction: TransactionItem }) {
       <td>{formatVndBalance(transaction.amount)}</td>
       <td>{transaction.counterpartyUsername ?? '—'}</td>
       <td>{transaction.note ?? '—'}</td>
-      <td>{STATUS_LABELS[transaction.status]}</td>
+      <td>{TRANSACTION_STATUS_LABELS[transaction.status]}</td>
     </tr>
   );
 }

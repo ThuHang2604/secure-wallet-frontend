@@ -127,6 +127,27 @@ export type TransactionStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'REVERSED';
 export type TransactionType = 'TOP_UP' | 'TRANSFER';
 export type TransactionDirection = 'IN' | 'OUT';
 
+export interface AdminTransactionItem {
+  amount: string;
+  createdAt: string;
+  id: string;
+  recipientId: number;
+  recipientUsername: string;
+  reference: string;
+  senderId?: number | null;
+  senderUsername?: string | null;
+  status: TransactionStatus;
+  type: TransactionType;
+}
+
+export interface AdminTransactionPage {
+  items: AdminTransactionItem[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
 export interface TransactionItem {
   amount: string;
   balanceAfter: string;
