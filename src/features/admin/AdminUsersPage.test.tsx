@@ -142,14 +142,15 @@ describe('AdminUsersPage', () => {
     clearAccessToken();
   });
 
-  it('shows ADMIN rows and renders null display name and wallet status as em dashes', async () => {
+  it('shows ADMIN rows, omits a null display name and renders a missing wallet as an em dash', async () => {
     mockAppFetch('ADMIN');
 
     renderApp();
 
     const row = await screen.findByRole('row', { name: /12 alice alice@example\.com/ });
     expect(within(row).getByText('ADMIN')).toHaveClass('role-pill');
-    expect(within(row).getAllByText('—')).toHaveLength(2);
+    expect(within(row).getAllByText('—')).toHaveLength(1);
+    expect(row).not.toHaveTextContent('null');
     expect(within(row).getByText('Hoạt động')).toHaveClass('status-badge-active');
   });
 

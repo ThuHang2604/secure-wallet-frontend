@@ -36,30 +36,33 @@ function AdminUserRow({
 
   return (
     <tr>
-      <td>{user.id}</td>
-      <td>{user.username}</td>
-      <td>{user.email}</td>
-      <td>{user.displayName ?? '—'}</td>
-      <td>
+      <td data-label="Người dùng">
+        <span className="muted-text">#{user.id}</span> <strong>{user.username}</strong>{' '}
+        <span className="user-detail">{user.email}</span>{' '}
+        {user.displayName ? <span className="user-detail">{user.displayName}</span> : null}
+      </td>
+      <td data-label="Vai trò">
         <span className="role-pill">{user.role}</span>
       </td>
-      <td>
+      <td data-label="Tài khoản">
         <span
           className={`status-badge ${user.active ? 'status-badge-active' : 'status-badge-locked'}`}
         >
           {user.active ? 'Hoạt động' : 'Đã khóa'}
         </span>
       </td>
-      <td>{user.walletId == null ? '—' : <WalletStatusBadge status={user.walletStatus} />}</td>
-      <td>
+      <td data-label="Ví">
+        {user.walletId == null ? '—' : <WalletStatusBadge status={user.walletStatus} />}
+      </td>
+      <td data-label="Ngày tạo">
         <time dateTime={user.createdAt}>{formatDateTime(user.createdAt)}</time>
       </td>
       <td>
         {user.role === 'USER' ? (
-          <div className="stack-sm">
+          <div className="row-actions">
             <button
               type="button"
-              className="btn btn-secondary"
+              className={`btn ${accountAction === 'lock' ? 'btn-danger' : 'btn-secondary'}`}
               onClick={() =>
                 onOpenAction({
                   resource: 'user',
@@ -74,7 +77,7 @@ function AdminUserRow({
             {walletId != null && walletStatus != null ? (
               <button
                 type="button"
-                className="btn btn-secondary"
+                className={`btn ${walletAction === 'lock' ? 'btn-danger' : 'btn-secondary'}`}
                 onClick={() =>
                   onOpenAction({
                     resource: 'wallet',
@@ -134,7 +137,7 @@ export function AdminUsersPage() {
         </div>
       </div>
 
-      <form className="stack-sm" onSubmit={handleSearch}>
+      <form className="search-form" onSubmit={handleSearch}>
         <FormField
           id="admin-user-search"
           label="Tên đăng nhập hoặc email"
@@ -142,11 +145,9 @@ export function AdminUsersPage() {
           value={searchText}
           onChange={(event) => setSearchText(event.target.value)}
         />
-        <div>
-          <button type="submit" className="btn btn-primary">
-            Tìm kiếm
-          </button>
-        </div>
+        <button type="submit" className="btn btn-primary">
+          Tìm kiếm
+        </button>
       </form>
 
       {successMessage ? <Alert variant="success">{successMessage}</Alert> : null}
@@ -186,13 +187,10 @@ export function AdminUsersPage() {
       {data && data.items.length > 0 ? (
         <>
           <div className="card history-table-container">
-            <table className="history-table">
+            <table className="history-table responsive-table">
               <thead>
                 <tr>
-                  <th scope="col">ID</th>
-                  <th scope="col">Tên đăng nhập</th>
-                  <th scope="col">Email</th>
-                  <th scope="col">Tên hiển thị</th>
+                  <th scope="col">Người dùng</th>
                   <th scope="col">Vai trò</th>
                   <th scope="col">Tài khoản</th>
                   <th scope="col">Ví</th>
