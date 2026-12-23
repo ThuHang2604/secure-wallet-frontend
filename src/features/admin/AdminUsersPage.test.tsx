@@ -229,7 +229,7 @@ describe('AdminUsersPage', () => {
     mockAppFetch('USER');
     renderApp(['/dashboard']);
 
-    expect(await screen.findByRole('heading', { name: 'Tổng quan tài khoản' })).toBeInTheDocument();
+    expect(await screen.findByText(/\(USER\)/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Quản lý người dùng' })).not.toBeInTheDocument();
   });
 });
