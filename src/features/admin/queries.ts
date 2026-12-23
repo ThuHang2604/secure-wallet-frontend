@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   changeUserLock,
   changeWalletLock,
+  getAdminTransactions,
   getAdminUsers,
   type AdminAction,
+  type GetAdminTransactionsParams,
   type GetAdminUsersParams,
 } from '../../api/admin';
 import { useAuth } from '../auth/auth-context';
@@ -21,6 +23,8 @@ interface AdminLockVariables {
 export const adminQueryKeys = {
   all: ['admin'] as const,
   users: (params: GetAdminUsersParams) => [...adminQueryKeys.all, 'users', params] as const,
+  transactions: (params: GetAdminTransactionsParams) =>
+    [...adminQueryKeys.all, 'transactions', params] as const,
 };
 
 export function useAdminUsersQuery(params: GetAdminUsersParams) {
@@ -29,6 +33,17 @@ export function useAdminUsersQuery(params: GetAdminUsersParams) {
   return useQuery({
     queryKey: adminQueryKeys.users(params),
     queryFn: ({ signal }) => getAdminUsers(params, signal),
+    enabled: isAuthenticated,
+    retry: false,
+  });
+}
+
+export function useAdminTransactionsQuery(params: GetAdminTransactionsParams) {
+  const { isAuthenticated } = useAuth();
+
+  return useQuery({
+    queryKey: adminQueryKeys.transactions(params),
+    queryFn: ({ signal }) => getAdminTransactions(params, signal),
     enabled: isAuthenticated,
     retry: false,
   });

@@ -1,5 +1,5 @@
 import { apiRequest } from './client';
-import type { AdminActionRequest, AdminUserPage } from './types';
+import type { AdminActionRequest, AdminTransactionPage, AdminUserPage } from './types';
 
 export type AdminAction = 'lock' | 'unlock';
 
@@ -7,6 +7,13 @@ export interface GetAdminUsersParams {
   page: number;
   size: number;
   query?: string;
+}
+
+export interface GetAdminTransactionsParams {
+  page: number;
+  size: number;
+  reference?: string;
+  userId?: string;
 }
 
 export function getAdminUsers(
@@ -22,6 +29,27 @@ export function getAdminUsers(
   }
 
   return apiRequest<AdminUserPage>(`/api/admin/users?${searchParams.toString()}`, {
+    method: 'GET',
+    signal,
+  });
+}
+
+export function getAdminTransactions(
+  { page, size, reference, userId }: GetAdminTransactionsParams,
+  signal?: AbortSignal,
+): Promise<AdminTransactionPage> {
+  const searchParams = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  });
+  if (reference) {
+    searchParams.set('reference', reference);
+  }
+  if (userId) {
+    searchParams.set('userId', userId);
+  }
+
+  return apiRequest<AdminTransactionPage>(`/api/admin/transactions?${searchParams.toString()}`, {
     method: 'GET',
     signal,
   });
