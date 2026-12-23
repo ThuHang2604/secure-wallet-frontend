@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AdminUserItem } from '../../api/types';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { AuthProvider } from '../auth/AuthContext';
 import { clearAccessToken } from '../auth/tokenStore';
@@ -16,7 +17,7 @@ function createJsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function createUserPage(items = [ADMIN_USER], page = 0, totalPages = 1) {
+function createUserPage(items: AdminUserItem[] = [ADMIN_USER], page = 0, totalPages = 1) {
   return {
     items,
     page,
@@ -26,7 +27,7 @@ function createUserPage(items = [ADMIN_USER], page = 0, totalPages = 1) {
   };
 }
 
-const ADMIN_USER = {
+const ADMIN_USER: AdminUserItem = {
   active: true,
   createdAt: '2026-12-08T10:00:00Z',
   displayName: null,
@@ -38,10 +39,33 @@ const ADMIN_USER = {
   walletStatus: null,
 };
 
-function mockAppFetch(role: 'ADMIN' | 'USER', adminResponse?: Response | ((url: URL) => Response)) {
-  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-    const url = String(input);
-    if (url.endsWith('/api/auth/refresh')) {
+const USER_WITH_WALLET: AdminUserItem = {
+  ...ADMIN_USER,
+  active: true,
+  email: 'bob@example.com',
+  id: 21,
+  role: 'USER',
+  username: 'bob',
+  walletId: '660e8400-e29b-41d4-a716-446655440111',
+  walletStatus: 'ACTIVE',
+};
+
+const USER_WITHOUT_WALLET: AdminUserItem = {
+  ...USER_WITH_WALLET,
+  id: 22,
+  walletId: null,
+  walletStatus: null,
+};
+
+function mockAppFetch(
+  role: 'ADMIN' | 'USER',
+  adminResponse?: Response | ((url: URL) => Response),
+  actionResponse?: (url: URL, init: RequestInit) => Response | Promise<Response>,
+) {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? 'GET';
+    if (url.pathname === '/api/auth/refresh' && method === 'POST') {
       return Promise.resolve(
         createJsonResponse({
           token: 'admin-users-token',
@@ -50,7 +74,7 @@ function mockAppFetch(role: 'ADMIN' | 'USER', adminResponse?: Response | ((url: 
         }),
       );
     }
-    if (url.endsWith('/api/auth/me')) {
+    if (url.pathname === '/api/auth/me' && method === 'GET') {
       return Promise.resolve(
         createJsonResponse({
           username: 'alice',
@@ -59,14 +83,21 @@ function mockAppFetch(role: 'ADMIN' | 'USER', adminResponse?: Response | ((url: 
         }),
       );
     }
-    if (url.includes('/api/admin/users?')) {
+    if (url.pathname === '/api/admin/users' && method === 'GET') {
       return Promise.resolve(
         typeof adminResponse === 'function'
-          ? adminResponse(new URL(url))
+          ? adminResponse(url)
           : (adminResponse ?? createJsonResponse(createUserPage())),
       );
     }
-    throw new Error(`Unexpected request: ${url}`);
+    if (
+      method === 'POST' &&
+      actionResponse &&
+      /^\/api\/admin\/(?:users\/\d+|wallets\/[^/]+)\/(?:lock|unlock)$/.test(url.pathname)
+    ) {
+      return Promise.resolve(actionResponse(url, init ?? {}));
+    }
+    throw new Error(`Unexpected request: ${url.toString()}`);
   });
   return fetchSpy;
 }
@@ -92,7 +123,17 @@ function renderApp(initialEntries: string[] = ['/admin/users']) {
 }
 
 function adminRequests(fetchSpy: ReturnType<typeof mockAppFetch>) {
-  return fetchSpy.mock.calls.filter(([url]) => String(url).includes('/api/admin/users'));
+  return fetchSpy.mock.calls.filter(
+    ([url, init]) =>
+      new URL(String(url)).pathname === '/api/admin/users' && (init?.method ?? 'GET') === 'GET',
+  );
+}
+
+function adminActionRequests(fetchSpy: ReturnType<typeof mockAppFetch>) {
+  return fetchSpy.mock.calls.filter(
+    ([url, init]) =>
+      new URL(String(url)).pathname.startsWith('/api/admin/') && init?.method === 'POST',
+  );
 }
 
 describe('AdminUsersPage', () => {
@@ -231,5 +272,169 @@ describe('AdminUsersPage', () => {
 
     expect(await screen.findByText(/\(USER\)/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Quản lý người dùng' })).not.toBeInTheDocument();
+  });
+
+  it('requires a reason and locks an account with the trimmed reason', async () => {
+    const user = userEvent.setup();
+    let listedUser = { ...USER_WITH_WALLET };
+    const fetchSpy = mockAppFetch(
+      'ADMIN',
+      () => createJsonResponse(createUserPage([listedUser])),
+      () => {
+        listedUser = { ...listedUser, active: false };
+        return new Response(null, { status: 204 });
+      },
+    );
+
+    renderApp();
+
+    const row = await screen.findByRole('row', { name: /21 bob bob@example\.com/ });
+    await user.click(within(row).getByRole('button', { name: 'Khóa tài khoản' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }));
+
+    expect(await screen.findByText('Vui lòng nhập lý do.')).toBeInTheDocument();
+    expect(adminActionRequests(fetchSpy)).toHaveLength(0);
+
+    await user.type(screen.getByLabelText('Lý do'), '  Review requested  ');
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }));
+
+    expect(await screen.findByText('Đã khóa tài khoản bob.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Mở khóa tài khoản' })).toBeInTheDocument();
+    expect(adminRequests(fetchSpy)).toHaveLength(2);
+    const [actionUrl, actionInit] = adminActionRequests(fetchSpy)[0];
+    expect(new URL(String(actionUrl)).pathname).toBe('/api/admin/users/21/lock');
+    expect(actionInit?.method).toBe('POST');
+    expect(JSON.parse(String(actionInit?.body))).toEqual({ reason: 'Review requested' });
+  });
+
+  it('unlocks a wallet using the wallet id endpoint', async () => {
+    const user = userEvent.setup();
+    let listedUser: AdminUserItem = { ...USER_WITH_WALLET, walletStatus: 'LOCKED' };
+    const fetchSpy = mockAppFetch(
+      'ADMIN',
+      () => createJsonResponse(createUserPage([listedUser])),
+      () => {
+        listedUser = { ...listedUser, walletStatus: 'ACTIVE' };
+        return new Response(null, { status: 204 });
+      },
+    );
+
+    renderApp();
+
+    const row = await screen.findByRole('row', { name: /21 bob bob@example\.com/ });
+    await user.click(within(row).getByRole('button', { name: 'Mở khóa ví' }));
+    expect(screen.getByRole('heading', { name: 'Mở khóa ví của bob' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Lý do'), 'Wallet review complete');
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }));
+
+    expect(await screen.findByText('Đã mở khóa ví của bob.')).toBeInTheDocument();
+    const [actionUrl, actionInit] = adminActionRequests(fetchSpy)[0];
+    expect(new URL(String(actionUrl)).pathname).toBe(
+      `/api/admin/wallets/${USER_WITH_WALLET.walletId}/unlock`,
+    );
+    expect(actionInit?.method).toBe('POST');
+  });
+
+  it('shows no actions for ADMIN and no wallet action when a USER has no wallet', async () => {
+    mockAppFetch('ADMIN', createJsonResponse(createUserPage([ADMIN_USER, USER_WITHOUT_WALLET])));
+
+    renderApp();
+
+    const adminRow = await screen.findByRole('row', { name: /12 alice alice@example\.com/ });
+    const userRow = screen.getByRole('row', { name: /22 bob bob@example\.com/ });
+    expect(within(adminRow).queryAllByRole('button')).toHaveLength(0);
+    expect(within(userRow).getByRole('button', { name: 'Khóa tài khoản' })).toBeInTheDocument();
+    expect(within(userRow).queryByRole('button', { name: /ví/ })).not.toBeInTheDocument();
+  });
+
+  it('maps STATE_UNCHANGED and refreshes the user list', async () => {
+    const user = userEvent.setup();
+    let listedUser = { ...USER_WITH_WALLET };
+    const fetchSpy = mockAppFetch(
+      'ADMIN',
+      () => createJsonResponse(createUserPage([listedUser])),
+      () => {
+        listedUser = { ...listedUser, active: false };
+        return createJsonResponse(
+          {
+            timestamp: '2026-12-08T10:00:00Z',
+            status: 409,
+            code: 'STATE_UNCHANGED',
+            message: 'Raw backend state message',
+            path: '/api/admin/users/21/lock',
+            requestId: 'req-state-unchanged',
+          },
+          409,
+        );
+      },
+    );
+
+    renderApp();
+
+    const row = await screen.findByRole('row', { name: /21 bob bob@example\.com/ });
+    await user.click(within(row).getByRole('button', { name: 'Khóa tài khoản' }));
+    await user.type(screen.getByLabelText('Lý do'), 'Review request');
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Tài khoản hoặc ví đã ở trạng thái này. Danh sách đã được tải lại.',
+    );
+    expect(alert).not.toHaveTextContent('Raw backend state message');
+    expect(await screen.findByRole('button', { name: 'Mở khóa tài khoản' })).toBeInTheDocument();
+    expect(adminRequests(fetchSpy)).toHaveLength(2);
+  });
+
+  it('disables the form and prevents a second submit while the action is pending', async () => {
+    const user = userEvent.setup();
+    let resolveAction!: (response: Response) => void;
+    const pendingAction = new Promise<Response>((resolve) => {
+      resolveAction = resolve;
+    });
+    let listedUser = { ...USER_WITH_WALLET };
+    const fetchSpy = mockAppFetch(
+      'ADMIN',
+      () => createJsonResponse(createUserPage([listedUser])),
+      () => {
+        listedUser = { ...listedUser, active: false };
+        return pendingAction;
+      },
+    );
+
+    renderApp();
+
+    const row = await screen.findByRole('row', { name: /21 bob bob@example\.com/ });
+    await user.click(within(row).getByRole('button', { name: 'Khóa tài khoản' }));
+    await user.type(screen.getByLabelText('Lý do'), 'Review request');
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }));
+
+    const pendingButton = screen.getByRole('button', { name: 'Đang xử lý...' });
+    expect(pendingButton).toBeDisabled();
+    expect(screen.getByLabelText('Lý do')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Hủy' })).toBeDisabled();
+    const form = screen.getByLabelText('Lý do').closest('form');
+    if (!(form instanceof HTMLFormElement)) {
+      throw new Error('Expected the reason field to belong to a form.');
+    }
+    fireEvent.submit(form);
+    expect(adminActionRequests(fetchSpy)).toHaveLength(1);
+
+    resolveAction(new Response(null, { status: 204 }));
+    expect(await screen.findByText('Đã khóa tài khoản bob.')).toBeInTheDocument();
+  });
+
+  it('closes the action form without sending a request when canceled', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockAppFetch('ADMIN', createJsonResponse(createUserPage([USER_WITH_WALLET])));
+
+    renderApp();
+
+    const row = await screen.findByRole('row', { name: /21 bob bob@example\.com/ });
+    await user.click(within(row).getByRole('button', { name: 'Khóa tài khoản' }));
+    expect(screen.getByRole('heading', { name: 'Khóa tài khoản bob' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    expect(screen.queryByRole('heading', { name: 'Khóa tài khoản bob' })).not.toBeInTheDocument();
+    expect(adminActionRequests(fetchSpy)).toHaveLength(0);
   });
 });

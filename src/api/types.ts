@@ -23,6 +23,8 @@ export type ErrorCode =
   | 'SAME_WALLET'
   | 'CURRENCY_MISMATCH'
   | 'RATE_LIMITED'
+  | 'ADMIN_TARGET'
+  | 'STATE_UNCHANGED'
   | 'INTERNAL_ERROR';
 
 export interface ApiErrorResponse {
@@ -77,6 +79,10 @@ export interface AdminUserPage {
   size: number;
   totalItems: number;
   totalPages: number;
+}
+
+export interface AdminActionRequest {
+  reason: string;
 }
 
 export interface ProfileResponse {

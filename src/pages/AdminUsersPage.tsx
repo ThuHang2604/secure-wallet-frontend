@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { getErrorMessage } from '../api/errors';
 import type { AdminUserItem, WalletStatus } from '../api/types';
+import { AdminLockForm } from '../components/AdminLockForm';
 import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
-import { useAdminUsersQuery } from '../features/admin/queries';
+import { useAdminUsersQuery, type AdminLockTarget } from '../features/admin/queries';
 
 const PAGE_SIZE = 20;
 
@@ -29,7 +30,18 @@ function WalletStatusBadge({ status }: { status: WalletStatus | null | undefined
   );
 }
 
-function AdminUserRow({ user }: { user: AdminUserItem }) {
+function AdminUserRow({
+  user,
+  onOpenAction,
+}: {
+  user: AdminUserItem;
+  onOpenAction: (target: AdminLockTarget) => void;
+}) {
+  const accountAction = user.active ? 'lock' : 'unlock';
+  const walletId = user.walletId;
+  const walletStatus = user.walletStatus;
+  const walletAction = walletStatus === 'LOCKED' ? 'unlock' : 'lock';
+
   return (
     <tr>
       <td>{user.id}</td>
@@ -50,6 +62,42 @@ function AdminUserRow({ user }: { user: AdminUserItem }) {
       <td>
         <time dateTime={user.createdAt}>{formatCreatedAt(user.createdAt)}</time>
       </td>
+      <td>
+        {user.role === 'USER' ? (
+          <div className="stack-sm">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() =>
+                onOpenAction({
+                  resource: 'user',
+                  userId: user.id,
+                  action: accountAction,
+                  username: user.username,
+                })
+              }
+            >
+              {accountAction === 'lock' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+            </button>
+            {walletId != null && walletStatus != null ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() =>
+                  onOpenAction({
+                    resource: 'wallet',
+                    walletId,
+                    action: walletAction,
+                    username: user.username,
+                  })
+                }
+              >
+                {walletAction === 'lock' ? 'Khóa ví' : 'Mở khóa ví'}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </td>
     </tr>
   );
 }
@@ -58,8 +106,23 @@ export function AdminUsersPage() {
   const [searchText, setSearchText] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
+  const [activeTarget, setActiveTarget] = useState<AdminLockTarget | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const params = { page, size: PAGE_SIZE, query };
   const { data, isLoading, isError, error, refetch } = useAdminUsersQuery(params);
+
+  function handleOpenAction(target: AdminLockTarget) {
+    setSuccessMessage(null);
+    setActiveTarget(target);
+  }
+
+  function handleActionSuccess(target: AdminLockTarget) {
+    const action = target.action === 'lock' ? 'khóa' : 'mở khóa';
+    const resource =
+      target.resource === 'user' ? `tài khoản ${target.username}` : `ví của ${target.username}`;
+    setActiveTarget(null);
+    setSuccessMessage(`Đã ${action} ${resource}.`);
+  }
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,6 +156,17 @@ export function AdminUsersPage() {
           </button>
         </div>
       </form>
+
+      {successMessage ? <Alert variant="success">{successMessage}</Alert> : null}
+
+      {activeTarget ? (
+        <AdminLockForm
+          key={`${activeTarget.resource}-${activeTarget.action}-${activeTarget.username}`}
+          target={activeTarget}
+          onSuccess={() => handleActionSuccess(activeTarget)}
+          onCancel={() => setActiveTarget(null)}
+        />
+      ) : null}
 
       {isLoading ? (
         <div className="card" role="status">
@@ -131,11 +205,12 @@ export function AdminUsersPage() {
                   <th scope="col">Tài khoản</th>
                   <th scope="col">Ví</th>
                   <th scope="col">Ngày tạo</th>
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((user) => (
-                  <AdminUserRow key={user.id} user={user} />
+                  <AdminUserRow key={user.id} user={user} onOpenAction={handleOpenAction} />
                 ))}
               </tbody>
             </table>
