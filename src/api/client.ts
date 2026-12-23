@@ -1,7 +1,9 @@
 import { ApiError, normalizeBackendError } from './errors';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8080';
-const DEFAULT_TIMEOUT_MS = 10_000;
+// The free demo host stops when idle and is slow to start again. Kept under the 120 s after which
+// Vercel gives up on a proxied request, so the user sees our timeout message and not Vercel's error
+const DEFAULT_TIMEOUT_MS = 110_000;
 
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL;
