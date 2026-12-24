@@ -40,9 +40,11 @@ On a phone:
 
 ## Tech stack
 
-React 19, TypeScript, Vite, React Router, TanStack Query, Vitest, Testing Library, ESLint, Prettier.
+React 19, TypeScript, Vite, React Router, TanStack Query, Vitest, Testing Library, Playwright, ESLint, Prettier.
 
 ## Run it locally
+
+To run the app, the API and the database together with Docker, follow [the backend README](https://github.com/ThuHang2604/secure-wallet-backend#run-everything-with-docker). For development:
 
 You need Node.js 22, the version CI uses, and the [backend](https://github.com/ThuHang2604/secure-wallet-backend) running on http://localhost:8080.
 
@@ -65,17 +67,41 @@ You need Node.js 22, the version CI uses, and the [backend](https://github.com/T
 | ---------------------- | ---------------------------------------- |
 | `npm run dev`          | Start the development server             |
 | `npm test`             | Run the tests                            |
+| `npm run test:e2e`     | Run the end-to-end tests                 |
 | `npm run build`        | Check the types and build for production |
 | `npm run preview`      | Serve the production build locally       |
 | `npm run lint`         | Run ESLint                               |
 | `npm run format`       | Format the code with Prettier            |
 | `npm run format:check` | Check the formatting                     |
 
+## End-to-end tests
+
+Playwright drives the whole stack through a browser: a transfer between two users, a refused transfer, the session after a reload and after logout, access to the admin pages, and an admin locking a user. CI runs these tests on pull requests and on `main`.
+
+To run them locally:
+
+1. In the backend's `.env`, set `DEMO_PASSWORD`, the three `ADMIN_` settings and `APP_RATE_LIMIT_REGISTER_PER_IP_REQUESTS=100`, then start the stack with Docker.
+2. Install the browser once:
+
+   ```bash
+   npx playwright install chromium
+   ```
+
+3. Run the tests:
+
+   ```bash
+   npm run test:e2e
+   ```
+
+The tests read the backend's `.env` from `../secure-wallet-backend`. Set `E2E_ENV_FILE` if it is elsewhere.
+
 ## Project structure
 
 ```text
 api/openapi.json    Copy of the backend's API contract
+docker/             nginx settings for the Docker image
 docs/screenshots/   Images for this README
+e2e/                End-to-end tests
 src/
   api/              HTTP client, error codes, one file per group of endpoints
   assets/           Fonts
