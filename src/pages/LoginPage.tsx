@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '../api/errors';
 import { Alert } from '../components/Alert';
+import { AuthLayout } from '../components/AuthLayout';
 import { FormField } from '../components/FormField';
 import { PasswordField } from '../components/PasswordField';
 import { useLoginMutation } from '../features/auth/queries';
@@ -49,89 +50,76 @@ export function LoginPage() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <div className="auth-header">
-          <div className="auth-logo">
-            <span className="brand-mark" aria-hidden="true">
-              SW
-            </span>
-            <span className="brand-name">Secure Wallet</span>
-          </div>
-          <h1 className="auth-title">Đăng nhập</h1>
-          <p className="auth-subtitle">Truy cập ví điện tử mô phỏng của bạn</p>
-        </div>
+    <AuthLayout title="Đăng nhập" subtitle="Truy cập ví điện tử mô phỏng của bạn">
+      <div className="auth-alerts">
+        {state.registered && !loginMutation.isError ? (
+          <Alert variant="success">
+            Đăng ký tài khoản thành công. Vui lòng đăng nhập để tiếp tục.
+          </Alert>
+        ) : null}
 
-        <div className="auth-alerts">
-          {state.registered && !loginMutation.isError ? (
-            <Alert variant="success">
-              Đăng ký tài khoản thành công. Vui lòng đăng nhập để tiếp tục.
-            </Alert>
-          ) : null}
+        {(sessionExpired || state.sessionExpired) && !loginMutation.isError ? (
+          <Alert variant="info">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</Alert>
+        ) : null}
 
-          {(sessionExpired || state.sessionExpired) && !loginMutation.isError ? (
-            <Alert variant="info">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</Alert>
-          ) : null}
+        {logoutError ? <Alert variant="error">{logoutError}</Alert> : null}
 
-          {logoutError ? <Alert variant="error">{logoutError}</Alert> : null}
-
-          {loginMutation.isError ? (
-            <Alert variant="error">{getErrorMessage(loginMutation.error)}</Alert>
-          ) : null}
-        </div>
-
-        <form className="auth-form" onSubmit={handleSubmit} noValidate>
-          <FormField
-            id="login-email"
-            name="email"
-            type="email"
-            label="Email"
-            placeholder="name@example.com"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              if (fieldErrors.email) {
-                setFieldErrors((prev) => ({ ...prev, email: undefined }));
-              }
-            }}
-            error={fieldErrors.email}
-            disabled={loginMutation.isPending}
-          />
-
-          <PasswordField
-            id="login-password"
-            name="password"
-            label="Mật khẩu"
-            placeholder="Nhập mật khẩu"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => {
-              setPassword(event.target.value);
-              if (fieldErrors.password) {
-                setFieldErrors((prev) => ({ ...prev, password: undefined }));
-              }
-            }}
-            error={fieldErrors.password}
-            disabled={loginMutation.isPending}
-          />
-
-          <button
-            type="submit"
-            className="btn btn-primary btn-full"
-            disabled={loginMutation.isPending}
-          >
-            {loginMutation.isPending ? 'Đang đăng nhập...' : 'Đăng nhập'}
-          </button>
-        </form>
-
-        <p className="auth-footer">
-          Chưa có tài khoản?{' '}
-          <Link to="/register" className="text-link">
-            Đăng ký ngay
-          </Link>
-        </p>
+        {loginMutation.isError ? (
+          <Alert variant="error">{getErrorMessage(loginMutation.error)}</Alert>
+        ) : null}
       </div>
-    </div>
+
+      <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <FormField
+          id="login-email"
+          name="email"
+          type="email"
+          label="Email"
+          placeholder="name@example.com"
+          autoComplete="email"
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            if (fieldErrors.email) {
+              setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            }
+          }}
+          error={fieldErrors.email}
+          disabled={loginMutation.isPending}
+        />
+
+        <PasswordField
+          id="login-password"
+          name="password"
+          label="Mật khẩu"
+          placeholder="Nhập mật khẩu"
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            if (fieldErrors.password) {
+              setFieldErrors((prev) => ({ ...prev, password: undefined }));
+            }
+          }}
+          error={fieldErrors.password}
+          disabled={loginMutation.isPending}
+        />
+
+        <button
+          type="submit"
+          className="btn btn-primary btn-full"
+          disabled={loginMutation.isPending}
+        >
+          {loginMutation.isPending ? 'Đang đăng nhập...' : 'Đăng nhập'}
+        </button>
+      </form>
+
+      <p className="auth-footer">
+        Chưa có tài khoản?{' '}
+        <Link to="/register" className="text-link">
+          Đăng ký ngay
+        </Link>
+      </p>
+    </AuthLayout>
   );
 }
