@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -175,7 +175,8 @@ describe('TransferPage', () => {
     expect(amountInput).toHaveValue('150000');
     expect(screen.getByTestId('transfer-amount-preview')).toHaveTextContent(/150\.000\s*₫/);
 
-    await user.click(screen.getByRole('button', { name: 'Chuyển tiền' }));
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận chuyển' }));
 
     expect(await screen.findByText('Chuyển tiền thành công!')).toBeInTheDocument();
     expect(screen.getByText('TX9F2C41D07A6B3E58')).toBeInTheDocument();
@@ -183,9 +184,12 @@ describe('TransferPage', () => {
       expect(screen.getAllByText(/1\.350\.000\s*₫/).length).toBeGreaterThanOrEqual(2);
     });
 
-    expect(recipientInput).toHaveValue('');
-    expect(amountInput).toHaveValue('');
-    expect(noteInput).toHaveValue('');
+    // The confirmation replaced the form, so these are new elements
+    const emptyRecipientInput = screen.getByLabelText('Tên đăng nhập người nhận');
+    const emptyAmountInput = screen.getByLabelText('Số tiền chuyển (VND)');
+    expect(emptyRecipientInput).toHaveValue('');
+    expect(emptyAmountInput).toHaveValue('');
+    expect(screen.getByLabelText('Ghi chú (tùy chọn)')).toHaveValue('');
 
     const transferRequests = requestsFor(fetchSpy, 'POST', '/api/transfers');
     expect(transferRequests).toHaveLength(1);
@@ -205,9 +209,10 @@ describe('TransferPage', () => {
     );
 
     // Next transfer after success uses a freshly generated Idempotency-Key
-    await user.type(recipientInput, 'charlie');
-    await user.type(amountInput, '50000');
-    await user.click(screen.getByRole('button', { name: 'Chuyển tiền' }));
+    await user.type(emptyRecipientInput, 'charlie');
+    await user.type(emptyAmountInput, '50000');
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận chuyển' }));
 
     expect(await screen.findByText('TXSECOND0002')).toBeInTheDocument();
     const secondTransferRequests = requestsFor(fetchSpy, 'POST', '/api/transfers');
@@ -257,7 +262,8 @@ describe('TransferPage', () => {
 
     await user.type(await screen.findByLabelText('Tên đăng nhập người nhận'), 'bob');
     await user.type(screen.getByLabelText('Số tiền chuyển (VND)'), '100000');
-    await user.click(screen.getByRole('button', { name: 'Chuyển tiền' }));
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận chuyển' }));
 
     const pendingButton = screen.getByRole('button', { name: 'Đang chuyển tiền...' });
     expect(pendingButton).toBeDisabled();
@@ -284,7 +290,7 @@ describe('TransferPage', () => {
     );
 
     // Retry same submission -> reuses exact same Idempotency-Key
-    await user.click(screen.getByRole('button', { name: 'Chuyển tiền' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận chuyển' }));
 
     expect(await screen.findByText('TXRETRYOK')).toBeInTheDocument();
 
@@ -294,6 +300,75 @@ describe('TransferPage', () => {
     const retryHeaders = (transferRequests[1][1] as RequestInit).headers as Record<string, string>;
     expect(firstHeaders['Idempotency-Key']).toBe('aaaa1111-1111-4111-8111-111111111111');
     expect(retryHeaders['Idempotency-Key']).toBe('aaaa1111-1111-4111-8111-111111111111');
+  });
+
+  it('sends nothing until the user confirms, and keeps the form values when going back', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockAppFetch({
+      'GET /api/wallets': () => createJsonResponse([WALLET_FIXTURE]),
+      'POST /api/transfers': () =>
+        createJsonResponse({
+          transactionId: '880e8400-e29b-41d4-a716-446655440666',
+          reference: 'TXCONFIRMED',
+          status: 'COMPLETED',
+          amount: '200000',
+          balanceAfter: '1300000',
+        }),
+    });
+
+    renderTransferRoute();
+
+    await user.type(await screen.findByLabelText('Tên đăng nhập người nhận'), ' bob ');
+    await user.type(screen.getByLabelText('Số tiền chuyển (VND)'), '100000');
+    await user.type(screen.getByLabelText('Ghi chú (tùy chọn)'), 'Lunch');
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+
+    expect(screen.getByRole('heading', { name: 'Xác nhận chuyển tiền' })).toHaveFocus();
+    expect(screen.getByText('bob')).toBeInTheDocument();
+    expect(screen.getByText(/^100\.000\s*₫$/)).toBeInTheDocument();
+    expect(screen.getByText('Lunch')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Quay lại chỉnh sửa' }));
+
+    expect(requestsFor(fetchSpy, 'POST', '/api/transfers')).toHaveLength(0);
+    const amountInput = screen.getByLabelText('Số tiền chuyển (VND)');
+    expect(amountInput).toHaveValue('100000');
+    expect(screen.getByLabelText('Ghi chú (tùy chọn)')).toHaveValue('Lunch');
+
+    await user.clear(amountInput);
+    await user.type(amountInput, '200000');
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận chuyển' }));
+
+    expect(await screen.findByText('TXCONFIRMED')).toBeInTheDocument();
+    const transferRequests = requestsFor(fetchSpy, 'POST', '/api/transfers');
+    expect(transferRequests).toHaveLength(1);
+    expect(transferRequests[0][1]?.body).toBe(
+      JSON.stringify({
+        fromWalletId: WALLET_FIXTURE.id,
+        toUsername: 'bob',
+        amount: '200000',
+        note: 'Lunch',
+      }),
+    );
+  });
+
+  it('ignores the second click of a double-click when it lands on the confirmation', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockAppFetch({
+      'GET /api/wallets': () => createJsonResponse([WALLET_FIXTURE]),
+    });
+
+    renderTransferRoute();
+
+    await user.type(await screen.findByLabelText('Tên đăng nhập người nhận'), 'bob');
+    await user.type(screen.getByLabelText('Số tiền chuyển (VND)'), '100000');
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận chuyển' }), { detail: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại chỉnh sửa' }), { detail: 2 });
+
+    expect(requestsFor(fetchSpy, 'POST', '/api/transfers')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Xác nhận chuyển' })).toBeEnabled();
   });
 
   it('validates note length up to 200 characters client-side', async () => {
@@ -307,7 +382,7 @@ describe('TransferPage', () => {
     await user.type(await screen.findByLabelText('Tên đăng nhập người nhận'), 'bob');
     await user.type(screen.getByLabelText('Số tiền chuyển (VND)'), '10000');
     await user.type(screen.getByLabelText('Ghi chú (tùy chọn)'), 'a'.repeat(201));
-    await user.click(screen.getByRole('button', { name: 'Chuyển tiền' }));
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
     expect(screen.getByText('Ghi chú không được vượt quá 200 ký tự.')).toBeInTheDocument();
     expect(requestsFor(fetchSpy, 'GET', '/api/wallets')).toHaveLength(1);
@@ -385,7 +460,8 @@ describe('TransferPage', () => {
 
       await user.type(await screen.findByLabelText('Tên đăng nhập người nhận'), 'bob');
       await user.type(screen.getByLabelText('Số tiền chuyển (VND)'), '50000');
-      await user.click(screen.getByRole('button', { name: 'Chuyển tiền' }));
+      await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+      await user.click(screen.getByRole('button', { name: 'Xác nhận chuyển' }));
 
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent(expectedVietnamese);
