@@ -237,4 +237,30 @@ describe('ProfilePage', () => {
       expect(screen.getByRole('heading', { name: 'Hồ sơ' })).toBeInTheDocument();
     });
   });
+
+  it('shows the username when no display name is set and can reveal a password', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/auth/refresh')) {
+        return createRefreshResponse();
+      }
+      if (url.endsWith('/api/users/me')) {
+        return createJsonResponse({ ...profile, displayName: null });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    renderApp();
+
+    expect(await screen.findByRole('heading', { name: 'alice' })).toBeInTheDocument();
+    const currentPassword = screen.getByLabelText('Mật khẩu hiện tại');
+    const newPassword = screen.getByLabelText('Mật khẩu mới');
+    expect(currentPassword).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getAllByRole('button', { name: 'Hiện mật khẩu' })[0]);
+
+    expect(currentPassword).toHaveAttribute('type', 'text');
+    expect(newPassword).toHaveAttribute('type', 'password');
+  });
 });

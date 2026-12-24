@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, getErrorMessage } from '../api/errors';
 import type { UserRole } from '../api/types';
 import { Alert } from '../components/Alert';
+import { FormField } from '../components/FormField';
+import { PasswordField } from '../components/PasswordField';
 import {
   useChangePasswordMutation,
   useProfileQuery,
@@ -81,6 +83,8 @@ export function ProfilePage() {
     );
   };
 
+  const shownName = profileQuery.data?.displayName || profileQuery.data?.username || '';
+
   return (
     <section className="dashboard">
       <header>
@@ -110,27 +114,25 @@ export function ProfilePage() {
       ) : null}
 
       {profileQuery.data ? (
-        <>
+        <div className="profile-layout">
           <div className="card stack-sm">
-            <h2 className="card-title">Thông tin tài khoản</h2>
-            <dl className="profile-grid">
-              <div className="profile-item">
+            <div className="profile-summary">
+              <span className="profile-avatar" aria-hidden="true">
+                {shownName.charAt(0).toUpperCase()}
+              </span>
+              <div>
+                <h2 className="profile-name">{shownName}</h2>
+                <span className="role-pill">{ROLE_LABELS[profileQuery.data.role]}</span>
+              </div>
+            </div>
+            <dl className="profile-details">
+              <div>
                 <dt>Tên đăng nhập</dt>
                 <dd>{profileQuery.data.username}</dd>
               </div>
-              <div className="profile-item">
+              <div>
                 <dt>Email</dt>
                 <dd>{profileQuery.data.email}</dd>
-              </div>
-              <div className="profile-item">
-                <dt>Vai trò</dt>
-                <dd>
-                  <span className="role-pill">{ROLE_LABELS[profileQuery.data.role]}</span>
-                </dd>
-              </div>
-              <div className="profile-item">
-                <dt>Tên hiển thị</dt>
-                <dd>{profileQuery.data.displayName || 'Chưa thiết lập'}</dd>
               </div>
             </dl>
 
@@ -142,31 +144,21 @@ export function ProfilePage() {
             ) : null}
 
             <form className="auth-form" onSubmit={handleProfileSubmit} noValidate>
-              <div className="form-field">
-                <label className="form-label" htmlFor="profile-display-name">
-                  Chỉnh sửa tên hiển thị
-                </label>
-                <input
-                  id="profile-display-name"
-                  className="form-input"
-                  type="text"
-                  value={displayName}
-                  maxLength={DISPLAY_NAME_MAX_LENGTH}
-                  aria-invalid={Boolean(displayNameError)}
-                  aria-describedby={displayNameError ? 'profile-display-name-error' : undefined}
-                  disabled={updateProfileMutation.isPending}
-                  onChange={(event) => {
-                    setDisplayName(event.target.value);
-                    setDisplayNameError(undefined);
-                    updateProfileMutation.reset();
-                  }}
-                />
-                {displayNameError ? (
-                  <p id="profile-display-name-error" className="field-error" role="alert">
-                    {displayNameError}
-                  </p>
-                ) : null}
-              </div>
+              <FormField
+                id="profile-display-name"
+                type="text"
+                label="Chỉnh sửa tên hiển thị"
+                placeholder="Chưa thiết lập"
+                value={displayName}
+                maxLength={DISPLAY_NAME_MAX_LENGTH}
+                error={displayNameError}
+                disabled={updateProfileMutation.isPending}
+                onChange={(event) => {
+                  setDisplayName(event.target.value);
+                  setDisplayNameError(undefined);
+                  updateProfileMutation.reset();
+                }}
+              />
               <div>
                 <button
                   type="submit"
@@ -197,90 +189,50 @@ export function ProfilePage() {
             ) : null}
 
             <form className="auth-form" onSubmit={handlePasswordSubmit} noValidate>
-              <div className="form-field">
-                <label className="form-label" htmlFor="current-password">
-                  Mật khẩu hiện tại
-                </label>
-                <input
-                  id="current-password"
-                  className="form-input"
-                  type="password"
-                  autoComplete="current-password"
-                  maxLength={PASSWORD_MAX_LENGTH}
-                  value={passwords.currentPassword}
-                  aria-invalid={Boolean(passwordErrors.currentPassword)}
-                  aria-describedby={
-                    passwordErrors.currentPassword ? 'current-password-error' : undefined
-                  }
-                  disabled={changePasswordMutation.isPending}
-                  onChange={(event) => {
-                    setPasswords({ ...passwords, currentPassword: event.target.value });
-                    setPasswordErrors({ ...passwordErrors, currentPassword: undefined });
-                    changePasswordMutation.reset();
-                  }}
-                />
-                {passwordErrors.currentPassword ? (
-                  <p id="current-password-error" className="field-error" role="alert">
-                    {passwordErrors.currentPassword}
-                  </p>
-                ) : null}
-              </div>
+              <PasswordField
+                id="current-password"
+                label="Mật khẩu hiện tại"
+                autoComplete="current-password"
+                maxLength={PASSWORD_MAX_LENGTH}
+                value={passwords.currentPassword}
+                error={passwordErrors.currentPassword}
+                disabled={changePasswordMutation.isPending}
+                onChange={(event) => {
+                  setPasswords({ ...passwords, currentPassword: event.target.value });
+                  setPasswordErrors({ ...passwordErrors, currentPassword: undefined });
+                  changePasswordMutation.reset();
+                }}
+              />
 
-              <div className="form-field">
-                <label className="form-label" htmlFor="new-password">
-                  Mật khẩu mới
-                </label>
-                <input
-                  id="new-password"
-                  className="form-input"
-                  type="password"
-                  autoComplete="new-password"
-                  maxLength={PASSWORD_MAX_LENGTH}
-                  value={passwords.newPassword}
-                  aria-invalid={Boolean(passwordErrors.newPassword)}
-                  aria-describedby={passwordErrors.newPassword ? 'new-password-error' : undefined}
-                  disabled={changePasswordMutation.isPending}
-                  onChange={(event) => {
-                    setPasswords({ ...passwords, newPassword: event.target.value });
-                    setPasswordErrors({ ...passwordErrors, newPassword: undefined });
-                    changePasswordMutation.reset();
-                  }}
-                />
-                {passwordErrors.newPassword ? (
-                  <p id="new-password-error" className="field-error" role="alert">
-                    {passwordErrors.newPassword}
-                  </p>
-                ) : null}
-              </div>
+              <PasswordField
+                id="new-password"
+                label="Mật khẩu mới"
+                autoComplete="new-password"
+                maxLength={PASSWORD_MAX_LENGTH}
+                value={passwords.newPassword}
+                error={passwordErrors.newPassword}
+                disabled={changePasswordMutation.isPending}
+                onChange={(event) => {
+                  setPasswords({ ...passwords, newPassword: event.target.value });
+                  setPasswordErrors({ ...passwordErrors, newPassword: undefined });
+                  changePasswordMutation.reset();
+                }}
+              />
 
-              <div className="form-field">
-                <label className="form-label" htmlFor="confirm-password">
-                  Xác nhận mật khẩu mới
-                </label>
-                <input
-                  id="confirm-password"
-                  className="form-input"
-                  type="password"
-                  autoComplete="new-password"
-                  maxLength={PASSWORD_MAX_LENGTH}
-                  value={passwords.confirmPassword}
-                  aria-invalid={Boolean(passwordErrors.confirmPassword)}
-                  aria-describedby={
-                    passwordErrors.confirmPassword ? 'confirm-password-error' : undefined
-                  }
-                  disabled={changePasswordMutation.isPending}
-                  onChange={(event) => {
-                    setPasswords({ ...passwords, confirmPassword: event.target.value });
-                    setPasswordErrors({ ...passwordErrors, confirmPassword: undefined });
-                    changePasswordMutation.reset();
-                  }}
-                />
-                {passwordErrors.confirmPassword ? (
-                  <p id="confirm-password-error" className="field-error" role="alert">
-                    {passwordErrors.confirmPassword}
-                  </p>
-                ) : null}
-              </div>
+              <PasswordField
+                id="confirm-password"
+                label="Xác nhận mật khẩu mới"
+                autoComplete="new-password"
+                maxLength={PASSWORD_MAX_LENGTH}
+                value={passwords.confirmPassword}
+                error={passwordErrors.confirmPassword}
+                disabled={changePasswordMutation.isPending}
+                onChange={(event) => {
+                  setPasswords({ ...passwords, confirmPassword: event.target.value });
+                  setPasswordErrors({ ...passwordErrors, confirmPassword: undefined });
+                  changePasswordMutation.reset();
+                }}
+              />
 
               <div>
                 <button
@@ -293,7 +245,7 @@ export function ProfilePage() {
               </div>
             </form>
           </div>
-        </>
+        </div>
       ) : null}
     </section>
   );
