@@ -380,19 +380,17 @@ a {
   padding: 1.5rem;
 }
 
+/* On phones the heading is laid over the banner, below the logo in the first row. */
 .auth-layout {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 6.25rem auto 1fr;
   min-height: 100vh;
   background-color: var(--bg-surface);
 }
 
 .auth-banner {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 3rem;
-  padding: 1.25rem 1.5rem 3rem;
+  grid-area: 1 / 1 / 3 / 2;
+  padding: 1.25rem 1.5rem;
   background-color: var(--primary);
   color: #ffffff;
 }
@@ -403,10 +401,21 @@ a {
   gap: 0.625rem;
 }
 
-/* On phones the panel slides over the banner like a sheet. */
+.auth-intro {
+  display: none;
+}
+
+.auth-heading {
+  z-index: 1;
+  grid-area: 2 / 1;
+  padding: 0 1.5rem 3rem;
+  color: #ffffff;
+}
+
+/* The panel slides over the banner like a sheet. */
 .auth-panel {
   z-index: 1;
-  flex: 1;
+  grid-area: 3 / 1;
   margin-top: -1.5rem;
   padding: 2rem 1.5rem;
   border-radius: 1.5rem 1.5rem 0 0;
@@ -427,21 +436,78 @@ a {
 }
 
 @media (min-width: 900px) {
+  /* The outer rows share the free space, which centres the heading and form together. */
   .auth-layout {
-    flex-direction: row;
+    grid-template: 1fr auto auto 1fr / 42% 1fr;
   }
 
   .auth-banner {
-    flex: 0 0 42%;
-    padding: 2.5rem 3rem 3.5rem;
+    grid-area: 1 / 1 / -1 / 2;
+    display: flex;
+    flex-direction: column;
+    padding: 2.5rem 3rem;
+  }
+
+  .auth-intro {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    max-width: 29rem;
+    padding: 2rem 0;
+  }
+
+  .auth-heading {
+    grid-area: 2 / 2;
+    justify-self: center;
+    width: calc(100% - 3rem);
+    max-width: 26rem;
+    padding: 2rem 0 0;
+    color: var(--text-primary);
   }
 
   .auth-panel {
-    display: flex;
-    align-items: center;
+    grid-area: 3 / 2;
     margin-top: 0;
     border-radius: 0;
   }
+}
+
+.auth-tagline {
+  margin: 0 0 2.5rem;
+  font-size: clamp(1.875rem, 3vw, 2.625rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.auth-features {
+  display: grid;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auth-features li {
+  display: flex;
+  gap: 1rem;
+}
+
+.auth-features p {
+  margin: 0.125rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.auth-feature-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.875rem;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: var(--accent);
 }
 
 .auth-title {
