@@ -25,3 +25,6 @@ Thumbs.db
 
 # Test coverage
 coverage
+
+# E2E test output
+test-results
