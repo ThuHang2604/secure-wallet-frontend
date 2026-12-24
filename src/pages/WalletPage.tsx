@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { getErrorMessage } from '../api/errors';
-import type { TransactionResponse } from '../api/types';
+import type { TransactionResponse, WalletResponse } from '../api/types';
 import { Alert } from '../components/Alert';
+import { TransactionConfirmation } from '../components/TransactionConfirmation';
 import { TransactionResultAlert } from '../components/TransactionResultAlert';
 import { VndAmountField } from '../components/VndAmountField';
 import { WalletStatusBadge } from '../components/WalletStatusBadge';
@@ -19,16 +20,15 @@ export function WalletPage() {
   const [amount, setAmount] = useState('');
   const [amountError, setAmountError] = useState<string | undefined>();
   const [lastTopUp, setLastTopUp] = useState<TransactionResponse | null>(null);
+  // Set while the user is asked to confirm. This exact amount and wallet are what gets sent.
+  const [pendingTopUp, setPendingTopUp] = useState<{ wallet: WalletResponse; amount: string }>();
 
-  const effectiveWalletId =
-    wallets && wallets.some((wallet) => wallet.id === selectedWalletId)
-      ? selectedWalletId
-      : (wallets?.[0]?.id ?? '');
+  const selectedWallet = wallets?.find((wallet) => wallet.id === selectedWalletId) ?? wallets?.[0];
 
   const handleTopUpSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (topUpMutation.isPending || !effectiveWalletId) {
+    if (!selectedWallet) {
       return;
     }
 
@@ -40,15 +40,25 @@ export function WalletPage() {
 
     setLastTopUp(null);
 
+    topUpMutation.reset();
+    setPendingTopUp({ wallet: selectedWallet, amount });
+  };
+
+  const handleConfirm = () => {
+    if (topUpMutation.isPending || !pendingTopUp) {
+      return;
+    }
+
     topUpMutation.mutate(
       {
-        walletId: effectiveWalletId,
-        payload: { amount },
+        walletId: pendingTopUp.wallet.id,
+        payload: { amount: pendingTopUp.amount },
         idempotencyKey,
       },
       {
         onSuccess: (transaction) => {
           setLastTopUp(transaction);
+          setPendingTopUp(undefined);
           setAmount('');
           setAmountError(undefined);
           rotateKey();
@@ -113,13 +123,15 @@ export function WalletPage() {
           </div>
 
           <div className="card stack-sm">
-            <div>
-              <h2 className="card-title">Nạp tiền mô phỏng</h2>
-              <p className="muted-text">
-                Nạp tiền VND vào ví (không sử dụng tiền thật). Hỗ trợ gửi lại an toàn bằng mã định
-                danh giao dịch.
-              </p>
-            </div>
+            {pendingTopUp ? null : (
+              <div>
+                <h2 className="card-title">Nạp tiền mô phỏng</h2>
+                <p className="muted-text">
+                  Nạp tiền VND vào ví (không sử dụng tiền thật). Hỗ trợ gửi lại an toàn bằng mã định
+                  danh giao dịch.
+                </p>
+              </div>
+            )}
 
             {lastTopUp ? (
               <TransactionResultAlert title="Nạp tiền thành công!" transaction={lastTopUp} />
@@ -129,50 +141,60 @@ export function WalletPage() {
               <Alert variant="error">{getErrorMessage(topUpMutation.error)}</Alert>
             ) : null}
 
-            <form className="auth-form" onSubmit={handleTopUpSubmit} noValidate>
-              {wallets.length > 1 ? (
-                <div className="form-field">
-                  <label className="form-label" htmlFor="topup-wallet">
-                    Ví nhận tiền
-                  </label>
-                  <select
-                    id="topup-wallet"
-                    className="form-input"
-                    value={effectiveWalletId}
-                    onChange={(event) => setSelectedWalletId(event.target.value)}
-                    disabled={topUpMutation.isPending}
-                  >
-                    {wallets.map((wallet) => (
-                      <option key={wallet.id} value={wallet.id}>
-                        Ví {wallet.currency} — {formatVndBalance(wallet.balance)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-
-              <VndAmountField
-                id="topup-amount"
-                label="Số tiền nạp (VND)"
-                value={amount}
-                onChange={(digits) => {
-                  setAmount(digits);
-                  if (amountError) {
-                    setAmountError(undefined);
-                  }
-                }}
-                error={amountError}
-                disabled={topUpMutation.isPending}
+            {pendingTopUp ? (
+              <TransactionConfirmation
+                title="Xác nhận nạp tiền"
+                message="Vui lòng kiểm tra lại số tiền trước khi nạp."
+                details={[
+                  { label: 'Ví nhận tiền', value: `Ví ${pendingTopUp.wallet.currency}` },
+                  { label: 'Số tiền', value: formatVndBalance(pendingTopUp.amount) },
+                ]}
+                confirmLabel="Xác nhận nạp"
+                pendingLabel="Đang nạp tiền..."
+                isPending={topUpMutation.isPending}
+                onConfirm={handleConfirm}
+                onBack={() => setPendingTopUp(undefined)}
               />
+            ) : (
+              <form className="auth-form" onSubmit={handleTopUpSubmit} noValidate>
+                {wallets.length > 1 ? (
+                  <div className="form-field">
+                    <label className="form-label" htmlFor="topup-wallet">
+                      Ví nhận tiền
+                    </label>
+                    <select
+                      id="topup-wallet"
+                      className="form-input"
+                      value={selectedWallet?.id}
+                      onChange={(event) => setSelectedWalletId(event.target.value)}
+                    >
+                      {wallets.map((wallet) => (
+                        <option key={wallet.id} value={wallet.id}>
+                          Ví {wallet.currency} — {formatVndBalance(wallet.balance)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
 
-              <button
-                type="submit"
-                className="btn btn-primary btn-full"
-                disabled={topUpMutation.isPending}
-              >
-                {topUpMutation.isPending ? 'Đang nạp tiền...' : 'Nạp tiền'}
-              </button>
-            </form>
+                <VndAmountField
+                  id="topup-amount"
+                  label="Số tiền nạp (VND)"
+                  value={amount}
+                  onChange={(digits) => {
+                    setAmount(digits);
+                    if (amountError) {
+                      setAmountError(undefined);
+                    }
+                  }}
+                  error={amountError}
+                />
+
+                <button type="submit" className="btn btn-primary btn-full">
+                  Tiếp tục
+                </button>
+              </form>
+            )}
           </div>
         </>
       ) : null}

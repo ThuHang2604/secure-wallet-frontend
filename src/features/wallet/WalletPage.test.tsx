@@ -291,12 +291,14 @@ describe('WalletPage', () => {
     expect(amountInput).toHaveValue('150000');
     expect(screen.getByTestId('topup-amount-preview')).toHaveTextContent(/150\.000\s*₫/);
 
-    await user.click(screen.getByRole('button', { name: 'Nạp tiền' }));
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận nạp' }));
 
     expect(await screen.findByText('Nạp tiền thành công!')).toBeInTheDocument();
     expect(screen.getByText('TXTOPUP001')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: /400\.000\s*₫/ })).toBeInTheDocument();
-    expect(amountInput).toHaveValue('');
+    // The confirmation replaced the form, so this is a new element
+    expect(screen.getByLabelText('Số tiền nạp (VND)')).toHaveValue('');
 
     expect(requestsFor(fetchSpy, 'GET', '/api/wallets')).toHaveLength(2);
     const topUpRequests = requestsFor(fetchSpy, 'POST', topUpPath);
@@ -310,6 +312,54 @@ describe('WalletPage', () => {
     expect((topUpInit.headers as Record<string, string>)['Idempotency-Key']).toBe(
       '11111111-1111-4111-8111-111111111111',
     );
+  });
+
+  it('sends no top-up until the user confirms, and keeps the amount when going back', async () => {
+    const user = userEvent.setup();
+    const topUpPath = '/api/wallets/550e8400-e29b-41d4-a716-446655440000/top-ups';
+    const fetchSpy = mockAppFetch({
+      'GET /api/wallets': () =>
+        createJsonResponse([
+          {
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            balance: '250000',
+            currency: 'VND',
+            status: 'ACTIVE',
+          },
+        ]),
+      [`POST ${topUpPath}`]: () =>
+        createJsonResponse({
+          transactionId: '990e8400-e29b-41d4-a716-446655440555',
+          reference: 'TXTOPUPCONFIRMED',
+          status: 'COMPLETED',
+          amount: '200000',
+          balanceAfter: '450000',
+        }),
+    });
+
+    renderWalletRoute(['/wallet']);
+
+    await user.type(await screen.findByLabelText('Số tiền nạp (VND)'), '100000');
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+
+    expect(screen.getByRole('heading', { name: 'Xác nhận nạp tiền' })).toHaveFocus();
+    expect(screen.getByText(/^100\.000\s*₫$/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Quay lại chỉnh sửa' }));
+
+    expect(requestsFor(fetchSpy, 'POST', topUpPath)).toHaveLength(0);
+    const amountInput = screen.getByLabelText('Số tiền nạp (VND)');
+    expect(amountInput).toHaveValue('100000');
+
+    await user.clear(amountInput);
+    await user.type(amountInput, '200000');
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận nạp' }));
+
+    expect(await screen.findByText('TXTOPUPCONFIRMED')).toBeInTheDocument();
+    const topUpRequests = requestsFor(fetchSpy, 'POST', topUpPath);
+    expect(topUpRequests).toHaveLength(1);
+    expect(topUpRequests[0][1]?.body).toBe(JSON.stringify({ amount: '200000' }));
   });
 
   it('blocks double-submit while top-up is pending and reuses same Idempotency-Key on retry', async () => {
@@ -361,7 +411,8 @@ describe('WalletPage', () => {
     renderWalletRoute(['/wallet']);
 
     await user.type(await screen.findByLabelText('Số tiền nạp (VND)'), '100000');
-    await user.click(screen.getByRole('button', { name: 'Nạp tiền' }));
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận nạp' }));
 
     const pendingBtn = screen.getByRole('button', { name: 'Đang nạp tiền...' });
     expect(pendingBtn).toBeDisabled();
@@ -387,7 +438,7 @@ describe('WalletPage', () => {
       'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
     );
 
-    await user.click(screen.getByRole('button', { name: 'Nạp tiền' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận nạp' }));
 
     expect(await screen.findByText('TXTOPUPRETRY')).toBeInTheDocument();
 
