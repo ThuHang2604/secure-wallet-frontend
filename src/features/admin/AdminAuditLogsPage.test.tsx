@@ -138,9 +138,7 @@ describe('AdminAuditLogsPage', () => {
     expect(within(row).getByText('Owner reported the device as stolen')).toBeInTheDocument();
     expect(within(row).getByText('Thành công')).toHaveClass('status-badge-active');
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
-      'Thời gian',
-      'Hành động',
-      'Kết quả',
+      'Sự kiện',
       'Người thực hiện',
       'Đối tượng',
       'Mã giao dịch',

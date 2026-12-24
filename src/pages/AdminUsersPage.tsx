@@ -39,8 +39,8 @@ function AdminUserRow({
     <tr>
       <td data-label="Người dùng">
         <span className="muted-text">#{user.id}</span> <strong>{user.username}</strong>{' '}
-        <span className="user-detail">{user.email}</span>{' '}
-        {user.displayName ? <span className="user-detail">{user.displayName}</span> : null}
+        <span className="cell-detail">{user.email}</span>{' '}
+        {user.displayName ? <span className="cell-detail">{user.displayName}</span> : null}
       </td>
       <td data-label="Vai trò">
         <span className="role-pill">{user.role}</span>

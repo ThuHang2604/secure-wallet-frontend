@@ -1068,8 +1068,45 @@ a {
   min-height: 5rem;
 }
 
-.history-filter {
-  max-width: 16rem;
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filter-chip {
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+  border: 1px solid #8a90a3;
+  border-radius: 9999px;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-chip[aria-pressed='true'] {
+  border-color: var(--ink);
+  background-color: var(--ink);
+  color: #ffffff;
+}
+
+.filter-chip:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.day-heading {
+  margin: 0 0 0.5rem;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.card.tx-list {
+  padding: 0.25rem 1.25rem;
 }
 
 .history-table-container {
@@ -1097,20 +1134,45 @@ a {
   white-space: nowrap;
 }
 
-.history-table td:nth-child(4),
-.history-table td:nth-child(6) {
+.amount-cell {
+  font-weight: 700;
   white-space: nowrap;
+}
+
+time.cell-detail {
+  white-space: nowrap;
+}
+
+.reason-cell {
+  min-width: 10rem;
+}
+
+/* References and request ids have no spaces, so they may break anywhere. */
+.code-text {
+  overflow-wrap: anywhere;
 }
 
 .search-form {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.75rem;
   max-width: 36rem;
 }
 
+/* Top alignment keeps the inputs level when one of them shows an error below. */
+.search-form-wide {
+  align-items: flex-start;
+  max-width: 48rem;
+}
+
+/* Lines the button up with the inputs, which sit under their labels. */
+.search-form-wide .btn {
+  margin-top: 1.6875rem;
+}
+
 .search-form .form-field {
-  flex: 1;
+  flex: 1 1 11rem;
   min-width: 0;
 }
 
@@ -1119,7 +1181,7 @@ a {
   white-space: nowrap;
 }
 
-.user-detail {
+.cell-detail {
   display: block;
   color: var(--text-secondary);
   overflow-wrap: anywhere;
@@ -1221,10 +1283,13 @@ a {
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
+    text-align: right;
   }
 
   .responsive-table td + td[data-label]::before {
     content: attr(data-label);
+    font-weight: 400;
+    flex: none;
     color: var(--text-secondary);
   }
 
@@ -1248,6 +1313,19 @@ a {
   align-items: center;
   justify-content: center;
   gap: 1rem;
+}
+
+.detail-amount {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.detail-amount-value {
+  margin: 0.25rem 0 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .history-detail-grid {
