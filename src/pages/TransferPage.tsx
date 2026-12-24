@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { getErrorMessage } from '../api/errors';
 import type { TransactionResponse, TransferRequest } from '../api/types';
 import { Alert } from '../components/Alert';
 import { FormField } from '../components/FormField';
+import { TransactionConfirmation } from '../components/TransactionConfirmation';
 import { TransactionResultAlert } from '../components/TransactionResultAlert';
 import { VndAmountField } from '../components/VndAmountField';
 import { WalletStatusBadge } from '../components/WalletStatusBadge';
@@ -15,76 +16,6 @@ import {
   validateTransferForm,
   type TransferFieldErrors,
 } from '../features/wallet/validation';
-
-interface TransferConfirmationProps {
-  payload: TransferRequest;
-  isPending: boolean;
-  onConfirm: () => void;
-  onBack: () => void;
-}
-
-function TransferConfirmation({
-  payload,
-  isPending,
-  onConfirm,
-  onBack,
-}: TransferConfirmationProps) {
-  const headingRef = useRef<HTMLHeadingElement>(null);
-
-  // The form that had the focus is gone. Without this, keyboard and screen reader users would
-  // not notice that the transfer still needs their confirmation.
-  useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
-
-  // The second click of a double-click on the form's button can land on a button here
-  const ignoreRepeatedClick = (event: MouseEvent) => {
-    if (event.detail > 1) {
-      event.stopPropagation();
-    }
-  };
-
-  return (
-    <div className="stack-sm" onClickCapture={ignoreRepeatedClick}>
-      <h2 ref={headingRef} tabIndex={-1} className="card-title">
-        Xác nhận chuyển tiền
-      </h2>
-      <p className="muted-text">
-        Vui lòng kiểm tra kỹ thông tin. Bạn không thể tự hủy giao dịch sau khi xác nhận.
-      </p>
-      <dl className="profile-details">
-        <div>
-          <dt>Người nhận</dt>
-          <dd>{payload.toUsername}</dd>
-        </div>
-        <div>
-          <dt>Số tiền</dt>
-          <dd>{formatVndBalance(payload.amount)}</dd>
-        </div>
-        <div>
-          <dt>Ghi chú</dt>
-          <dd>{payload.note ?? '—'}</dd>
-        </div>
-      </dl>
-      <button
-        type="button"
-        className="btn btn-primary btn-full"
-        disabled={isPending}
-        onClick={onConfirm}
-      >
-        {isPending ? 'Đang chuyển tiền...' : 'Xác nhận chuyển'}
-      </button>
-      <button
-        type="button"
-        className="btn btn-secondary btn-full"
-        disabled={isPending}
-        onClick={onBack}
-      >
-        Quay lại chỉnh sửa
-      </button>
-    </div>
-  );
-}
 
 export function TransferPage() {
   const { data: wallets, isLoading, isError, error, refetch } = useWalletsQuery();
@@ -210,8 +141,16 @@ export function TransferPage() {
           ) : null}
 
           {pendingPayload ? (
-            <TransferConfirmation
-              payload={pendingPayload}
+            <TransactionConfirmation
+              title="Xác nhận chuyển tiền"
+              message="Vui lòng kiểm tra kỹ thông tin. Bạn không thể tự hủy giao dịch sau khi xác nhận."
+              details={[
+                { label: 'Người nhận', value: pendingPayload.toUsername },
+                { label: 'Số tiền', value: formatVndBalance(pendingPayload.amount) },
+                { label: 'Ghi chú', value: pendingPayload.note ?? '—' },
+              ]}
+              confirmLabel="Xác nhận chuyển"
+              pendingLabel="Đang chuyển tiền..."
               isPending={transferMutation.isPending}
               onConfirm={handleConfirm}
               onBack={() => setPendingPayload(null)}

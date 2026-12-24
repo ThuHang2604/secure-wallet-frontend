@@ -8,7 +8,6 @@ interface VndAmountFieldProps {
   value: string;
   onChange: (digits: string) => void;
   error?: string;
-  disabled?: boolean;
   placeholder?: string;
 }
 
@@ -18,7 +17,6 @@ export function VndAmountField({
   value,
   onChange,
   error,
-  disabled,
   placeholder = 'Ví dụ: 150000',
 }: VndAmountFieldProps) {
   const formattedPreview = value ? formatVndBalance(value) : null;
@@ -39,7 +37,6 @@ export function VndAmountField({
         value={value}
         onChange={(event) => onChange(sanitizeWholeVndDigits(event.target.value))}
         error={error}
-        disabled={disabled}
       />
       {formattedPreview ? (
         <p className="amount-preview" data-testid={`${id}-preview`}>
