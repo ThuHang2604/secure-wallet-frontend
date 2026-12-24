@@ -17,15 +17,21 @@ function AdminTransactionRow({ transaction }: { transaction: AdminTransactionIte
 
   return (
     <tr>
-      <td>
-        <time dateTime={transaction.createdAt}>{formatDateTime(transaction.createdAt)}</time>
+      <td data-label="Giao dịch">
+        <strong className="code-text">{transaction.reference}</strong>
+        <time className="cell-detail" dateTime={transaction.createdAt}>
+          {formatDateTime(transaction.createdAt)}
+        </time>
       </td>
-      <td>{transaction.reference}</td>
-      <td>{TRANSACTION_TYPE_LABELS[transaction.type]}</td>
-      <td>{sender}</td>
-      <td>{formatPerson(transaction.recipientUsername, transaction.recipientId)}</td>
-      <td>{formatVndBalance(transaction.amount)}</td>
-      <td>{TRANSACTION_STATUS_LABELS[transaction.status]}</td>
+      <td data-label="Loại">{TRANSACTION_TYPE_LABELS[transaction.type]}</td>
+      <td data-label="Người gửi">{sender}</td>
+      <td data-label="Người nhận">
+        {formatPerson(transaction.recipientUsername, transaction.recipientId)}
+      </td>
+      <td data-label="Số tiền" className="amount-cell">
+        {formatVndBalance(transaction.amount)}
+      </td>
+      <td data-label="Trạng thái">{TRANSACTION_STATUS_LABELS[transaction.status]}</td>
     </tr>
   );
 }
@@ -67,7 +73,7 @@ export function AdminTransactionsPage() {
         </div>
       </div>
 
-      <form className="stack-sm" onSubmit={handleSearch}>
+      <form className="search-form search-form-wide" onSubmit={handleSearch}>
         <FormField
           id="admin-transaction-reference"
           label="Mã tham chiếu"
@@ -87,11 +93,9 @@ export function AdminTransactionsPage() {
             setUserIdError(undefined);
           }}
         />
-        <div>
-          <button type="submit" className="btn btn-primary">
-            Tìm kiếm
-          </button>
-        </div>
+        <button type="submit" className="btn btn-primary">
+          Tìm kiếm
+        </button>
       </form>
 
       {isLoading ? (
@@ -120,11 +124,10 @@ export function AdminTransactionsPage() {
       {data && data.items.length > 0 ? (
         <>
           <div className="card history-table-container">
-            <table className="history-table">
+            <table className="history-table responsive-table">
               <thead>
                 <tr>
-                  <th scope="col">Thời gian</th>
-                  <th scope="col">Mã tham chiếu</th>
+                  <th scope="col">Giao dịch</th>
                   <th scope="col">Loại</th>
                   <th scope="col">Người gửi</th>
                   <th scope="col">Người nhận</th>

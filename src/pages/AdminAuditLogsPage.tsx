@@ -43,22 +43,28 @@ function AuditLogRow({ event }: { event: AdminAuditItem }) {
 
   return (
     <tr>
-      <td>
-        <time dateTime={event.createdAt}>{formatDateTime(event.createdAt)}</time>
-      </td>
-      <td>{AUDIT_ACTION_LABELS[event.action]}</td>
-      <td>
+      <td data-label="Sự kiện">
+        <strong>{AUDIT_ACTION_LABELS[event.action]}</strong>
+        <time className="cell-detail" dateTime={event.createdAt}>
+          {formatDateTime(event.createdAt)}
+        </time>
         <span
           className={`status-badge ${isSuccess ? 'status-badge-active' : 'status-badge-locked'}`}
         >
           {isSuccess ? 'Thành công' : 'Thất bại'}
         </span>
       </td>
-      <td>{formatPerson(event.actorUsername, event.actorId)}</td>
-      <td>{formatPerson(event.targetUsername, event.targetId)}</td>
-      <td>{event.transactionReference ?? '—'}</td>
-      <td>{event.reason ?? '—'}</td>
-      <td>{event.requestId ?? '—'}</td>
+      <td data-label="Người thực hiện">{formatPerson(event.actorUsername, event.actorId)}</td>
+      <td data-label="Đối tượng">{formatPerson(event.targetUsername, event.targetId)}</td>
+      <td data-label="Mã giao dịch" className="code-text">
+        {event.transactionReference ?? '—'}
+      </td>
+      <td data-label="Lý do" className="reason-cell">
+        {event.reason ?? '—'}
+      </td>
+      <td data-label="Mã yêu cầu" className="code-text">
+        {event.requestId ?? '—'}
+      </td>
     </tr>
   );
 }
@@ -100,7 +106,7 @@ export function AdminAuditLogsPage() {
         </div>
       </div>
 
-      <form className="stack-sm" onSubmit={handleSearch}>
+      <form className="search-form search-form-wide" onSubmit={handleSearch}>
         <FormField
           id="admin-audit-user-id"
           label="ID người dùng"
@@ -113,7 +119,7 @@ export function AdminAuditLogsPage() {
             setUserIdError(undefined);
           }}
         />
-        <div className="form-field history-filter">
+        <div className="form-field">
           <label className="form-label" htmlFor="admin-audit-action">
             Hành động
           </label>
@@ -141,11 +147,9 @@ export function AdminAuditLogsPage() {
             ))}
           </select>
         </div>
-        <div>
-          <button type="submit" className="btn btn-primary">
-            Tìm kiếm
-          </button>
-        </div>
+        <button type="submit" className="btn btn-primary">
+          Tìm kiếm
+        </button>
       </form>
 
       {isLoading ? (
@@ -174,12 +178,10 @@ export function AdminAuditLogsPage() {
       {data && data.items.length > 0 ? (
         <>
           <div className="card history-table-container">
-            <table className="history-table">
+            <table className="history-table responsive-table">
               <thead>
                 <tr>
-                  <th scope="col">Thời gian</th>
-                  <th scope="col">Hành động</th>
-                  <th scope="col">Kết quả</th>
+                  <th scope="col">Sự kiện</th>
                   <th scope="col">Người thực hiện</th>
                   <th scope="col">Đối tượng</th>
                   <th scope="col">Mã giao dịch</th>

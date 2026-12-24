@@ -11,6 +11,8 @@ export function TransactionDetailPage() {
   const { data: transaction, isLoading, isError, error, refetch } = useTransactionQuery(id);
   const isNotFound = error instanceof ApiError && error.status === 404;
 
+  const isIncoming = transaction?.direction === 'IN';
+
   return (
     <section className="dashboard">
       <div className="dashboard-header page-header-actions">
@@ -46,6 +48,15 @@ export function TransactionDetailPage() {
 
       {transaction ? (
         <article className="card">
+          <div className="detail-amount">
+            <p className="muted-text">{isIncoming ? 'Tiền vào' : 'Tiền ra'}</p>
+            <p
+              className={`detail-amount-value ${isIncoming ? 'transaction-incoming' : 'transaction-outgoing'}`}
+            >
+              {isIncoming ? '+' : '−'}
+              {formatVndBalance(transaction.amount)}
+            </p>
+          </div>
           <dl className="history-detail-grid">
             <div>
               <dt>Mã giao dịch</dt>
@@ -62,20 +73,6 @@ export function TransactionDetailPage() {
             <div>
               <dt>Loại giao dịch</dt>
               <dd>{TRANSACTION_TYPE_LABELS[transaction.type]}</dd>
-            </div>
-            <div>
-              <dt>Chiều giao dịch</dt>
-              <dd
-                className={
-                  transaction.direction === 'IN' ? 'transaction-incoming' : 'transaction-outgoing'
-                }
-              >
-                {transaction.direction === 'IN' ? '+' : '−'} {transaction.direction}
-              </dd>
-            </div>
-            <div>
-              <dt>Số tiền</dt>
-              <dd>{formatVndBalance(transaction.amount)}</dd>
             </div>
             <div>
               <dt>Đối tác</dt>

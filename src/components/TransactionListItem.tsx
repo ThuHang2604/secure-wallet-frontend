@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import type { TransactionItem } from '../api/types';
 import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS } from '../features/transaction/labels';
 import { formatVndBalance } from '../features/wallet/formatVnd';
-import { formatDateTime } from '../utils/formatDateTime';
+import { formatDateTime, formatTime } from '../utils/formatDateTime';
 import { Icon, type IconName } from './Icon';
 
 function getTitle({ type, direction, counterpartyUsername }: TransactionItem): string {
@@ -21,7 +21,13 @@ function getIconName({ type, direction }: TransactionItem): IconName {
   return direction === 'IN' ? 'incoming' : 'outgoing';
 }
 
-export function TransactionListItem({ transaction }: { transaction: TransactionItem }) {
+interface TransactionListItemProps {
+  transaction: TransactionItem;
+  /** Set when the list already shows the day, for example as a heading. */
+  isTimeOnly?: boolean;
+}
+
+export function TransactionListItem({ transaction, isTimeOnly }: TransactionListItemProps) {
   const isIncoming = transaction.direction === 'IN';
 
   return (
@@ -33,7 +39,11 @@ export function TransactionListItem({ transaction }: { transaction: TransactionI
         <span className="tx-item-body">
           <span className="tx-item-title">{getTitle(transaction)}</span>
           <span className="tx-item-meta">
-            <time dateTime={transaction.createdAt}>{formatDateTime(transaction.createdAt)}</time>
+            <time dateTime={transaction.createdAt}>
+              {isTimeOnly
+                ? formatTime(transaction.createdAt)
+                : formatDateTime(transaction.createdAt)}
+            </time>
             {transaction.note ? ` · ${transaction.note}` : null}
           </span>
         </span>

@@ -1,37 +1,38 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { getErrorMessage } from '../api/errors';
 import type { TransactionItem, TransactionType } from '../api/types';
 import { Alert } from '../components/Alert';
-import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS } from '../features/transaction/labels';
-import { formatVndBalance } from '../features/wallet/formatVnd';
+import { TransactionListItem } from '../components/TransactionListItem';
+import { TRANSACTION_TYPE_LABELS } from '../features/transaction/labels';
 import { useTransactionsQuery } from '../features/transaction/queries';
-import { formatDateTime } from '../utils/formatDateTime';
+import { formatDay } from '../utils/formatDateTime';
 
 const PAGE_SIZE = 20;
 
-function TransactionRow({ transaction }: { transaction: TransactionItem }) {
-  const isIncoming = transaction.direction === 'IN';
+const TYPE_FILTERS: { value: 'ALL' | TransactionType; label: string }[] = [
+  { value: 'ALL', label: 'Tất cả' },
+  { value: 'TOP_UP', label: TRANSACTION_TYPE_LABELS.TOP_UP },
+  { value: 'TRANSFER', label: TRANSACTION_TYPE_LABELS.TRANSFER },
+];
 
-  return (
-    <tr>
-      <td>
-        <Link to={`/history/${encodeURIComponent(transaction.id)}`}>
-          <time dateTime={transaction.createdAt}>{formatDateTime(transaction.createdAt)}</time>
-        </Link>
-      </td>
-      <td>{TRANSACTION_TYPE_LABELS[transaction.type]}</td>
-      <td>
-        <span className={isIncoming ? 'transaction-incoming' : 'transaction-outgoing'}>
-          {isIncoming ? '+' : '−'}
-        </span>
-      </td>
-      <td>{formatVndBalance(transaction.amount)}</td>
-      <td>{transaction.counterpartyUsername ?? '—'}</td>
-      <td>{transaction.note ?? '—'}</td>
-      <td>{TRANSACTION_STATUS_LABELS[transaction.status]}</td>
-    </tr>
-  );
+interface DayGroup {
+  day: string;
+  transactions: TransactionItem[];
+}
+
+/** Groups neighbours of the same local day; the backend sorts the newest first. */
+function groupByDay(transactions: TransactionItem[]): DayGroup[] {
+  const groups: DayGroup[] = [];
+  for (const transaction of transactions) {
+    const day = formatDay(transaction.createdAt);
+    const lastGroup = groups.at(-1);
+    if (lastGroup?.day === day) {
+      lastGroup.transactions.push(transaction);
+    } else {
+      groups.push({ day, transactions: [transaction] });
+    }
+  }
+  return groups;
 }
 
 export function HistoryPage() {
@@ -53,26 +54,21 @@ export function HistoryPage() {
         </div>
       </div>
 
-      <div className="form-field history-filter">
-        <label className="form-label" htmlFor="transaction-type">
-          Loại giao dịch
-        </label>
-        <select
-          id="transaction-type"
-          className="form-input"
-          value={selectedType}
-          onChange={(event) => {
-            const nextType = event.target.value;
-            if (nextType === 'ALL' || nextType === 'TOP_UP' || nextType === 'TRANSFER') {
-              setSelectedType(nextType);
-            }
-            setPage(0);
-          }}
-        >
-          <option value="ALL">Tất cả</option>
-          <option value="TOP_UP">Nạp tiền</option>
-          <option value="TRANSFER">Chuyển tiền</option>
-        </select>
+      <div className="filter-chips" role="group" aria-label="Loại giao dịch">
+        {TYPE_FILTERS.map((filter) => (
+          <button
+            key={filter.value}
+            type="button"
+            className="filter-chip"
+            aria-pressed={selectedType === filter.value}
+            onClick={() => {
+              setSelectedType(filter.value);
+              setPage(0);
+            }}
+          >
+            {filter.label}
+          </button>
+        ))}
       </div>
 
       {isLoading ? (
@@ -100,26 +96,16 @@ export function HistoryPage() {
 
       {data && data.items.length > 0 ? (
         <>
-          <div className="card history-table-container">
-            <table className="history-table">
-              <thead>
-                <tr>
-                  <th scope="col">Ngày</th>
-                  <th scope="col">Loại</th>
-                  <th scope="col">Chiều</th>
-                  <th scope="col">Số tiền</th>
-                  <th scope="col">Đối tác</th>
-                  <th scope="col">Ghi chú</th>
-                  <th scope="col">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((transaction) => (
-                  <TransactionRow key={transaction.id} transaction={transaction} />
+          {groupByDay(data.items).map((group) => (
+            <section key={group.day}>
+              <h2 className="day-heading">{group.day}</h2>
+              <ul className="card tx-list">
+                {group.transactions.map((transaction) => (
+                  <TransactionListItem key={transaction.id} transaction={transaction} isTimeOnly />
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </ul>
+            </section>
+          ))}
 
           <nav className="history-pagination" aria-label="Phân trang lịch sử giao dịch">
             <button

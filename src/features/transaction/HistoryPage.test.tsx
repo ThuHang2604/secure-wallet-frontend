@@ -126,26 +126,53 @@ describe('HistoryPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders transaction rows with formatted amount, direction, counterparty and plain-text note', async () => {
+  it('renders transactions with formatted amount, direction, counterparty and plain-text note', async () => {
     const fetchSpy = mockAppFetch({
       'GET /api/transactions': () => createJsonResponse(createTransactionPage()),
     });
 
     renderHistoryRoute();
 
-    const row = await screen.findByRole('row', { name: /bob.*Lunch from Bob.*Hoàn tất/ });
-    expect(within(row).getByText('Chuyển tiền')).toBeInTheDocument();
-    expect(within(row).getByText('+')).toHaveClass('transaction-incoming');
-    expect(within(row).getByText(/150\.000\s*₫/)).toBeInTheDocument();
-    expect(within(row).getByText('bob')).toBeInTheDocument();
-    expect(within(row).getByText('Lunch from Bob')).toBeInTheDocument();
-    expect(within(row).getByRole('link')).toHaveAttribute(
-      'href',
-      `/history/${TRANSACTION_FIXTURE.id}`,
-    );
+    const item = await screen.findByRole('link', { name: /Nhận từ bob/ });
+    expect(item).toHaveAttribute('href', `/history/${TRANSACTION_FIXTURE.id}`);
+    expect(within(item).getByText(/\+150\.000\s*₫/)).toHaveClass('transaction-incoming');
+    expect(item).toHaveTextContent('Lunch from Bob');
     const transactionRequests = requestsFor(fetchSpy, 'GET', '/api/transactions');
     expect(transactionRequests).toHaveLength(1);
     expect(transactionRequests[0][0]).toBe('http://localhost:8080/api/transactions?page=0&size=20');
+  });
+
+  it('groups transactions under one heading per day, keeping their order', async () => {
+    const createItem = (id: string, createdAt: string) => ({
+      ...TRANSACTION_FIXTURE,
+      id,
+      createdAt,
+      counterpartyUsername: id,
+    });
+    // Midday times stay on the same local day in the time zones used here and in CI.
+    mockAppFetch({
+      'GET /api/transactions': () =>
+        createJsonResponse(
+          createTransactionPage([
+            createItem('newest', '2026-12-08T10:00:00Z'),
+            createItem('middle', '2026-12-08T09:00:00Z'),
+            createItem('oldest', '2026-12-07T10:00:00Z'),
+          ]),
+        ),
+    });
+
+    renderHistoryRoute();
+
+    const lists = (await screen.findAllByRole('list')).map((list) =>
+      within(list)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    );
+    expect(lists).toEqual([['/history/newest', '/history/middle'], ['/history/oldest']]);
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings).toHaveLength(2);
+    expect(headings[0]).toHaveTextContent(/8 tháng 12/);
+    expect(headings[1]).toHaveTextContent(/7 tháng 12/);
   });
 
   it('updates the request when the type filter changes and restarts at page zero', async () => {
@@ -160,7 +187,13 @@ describe('HistoryPage', () => {
     renderHistoryRoute();
 
     await screen.findByText('Chưa có giao dịch nào.');
-    await user.selectOptions(screen.getByLabelText('Loại giao dịch'), 'TOP_UP');
+    const filters = within(screen.getByRole('group', { name: 'Loại giao dịch' }));
+    expect(filters.getByRole('button', { name: 'Tất cả' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(filters.getByRole('button', { name: 'Nạp tiền' }));
+    expect(filters.getByRole('button', { name: 'Nạp tiền' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     await screen.findByText('Chưa có giao dịch nào.');
     const transactionRequests = requestsFor(fetchSpy, 'GET', '/api/transactions');
@@ -211,7 +244,7 @@ describe('HistoryPage', () => {
     expect(screen.getByText(/150\.000\s*₫/)).toBeInTheDocument();
     expect(screen.getByText('Lunch from Bob')).toBeInTheDocument();
     expect(screen.getByText('bob')).toBeInTheDocument();
-    expect(screen.getByText(/\+\s*IN/)).toBeInTheDocument();
+    expect(screen.getByText('Tiền vào')).toBeInTheDocument();
   });
 
   it('shows the specific not-found message for an unknown transaction', async () => {
