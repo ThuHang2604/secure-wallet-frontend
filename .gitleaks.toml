@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up password that the tests type into forms"
+regexTarget = "secret"
+regexes = ['^StrongPass123$']
+paths = ['\.test\.tsx$']
+condition = "AND"
