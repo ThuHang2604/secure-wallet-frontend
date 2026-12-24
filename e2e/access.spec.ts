@@ -1,9 +1,22 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { adminAccount, login, logout, register, submitLogin } from './accounts';
 
 test('a visitor is sent to the login page', async ({ page }) => {
   await page.goto('/wallet');
   await expect(page).toHaveURL('/login');
+});
+
+test('the browser refuses scripts that are not files of this site', async ({ page }) => {
+  const response = await page.goto('/login');
+  // The online demo gets its headers from vercel.json, this stack from docker/nginx.conf
+  const policy = response?.headers()['content-security-policy'];
+  expect(policy).toContain("script-src 'self'");
+  expect(readFileSync('vercel.json', 'utf8')).toContain(`"value": "${policy}"`);
+
+  const injected = page.addScriptTag({ content: 'document.title = "injected"' });
+  await expect(injected).rejects.toThrow(/Content Security Policy/);
+  await expect(page).not.toHaveTitle('injected');
 });
 
 test('a session survives a reload and ends with logout', async ({ page }) => {

@@ -14,6 +14,7 @@ const ERROR_CODE_MESSAGES: Record<ClientErrorCode, string> = {
   NOT_ACCEPTABLE: 'Định dạng phản hồi không được hỗ trợ.',
   CONFLICT: 'Tên đăng nhập hoặc email đã được sử dụng.',
   UNSUPPORTED_MEDIA_TYPE: 'Định dạng dữ liệu gửi lên không được hỗ trợ.',
+  PAYLOAD_TOO_LARGE: 'Dữ liệu gửi lên quá lớn. Vui lòng rút gọn rồi thử lại.',
   IDEMPOTENCY_CONFLICT:
     'Mã giao dịch (Idempotency-Key) đã được dùng cho một yêu cầu khác. Vui lòng thử lại.',
   WALLET_LOCKED: 'Ví liên quan hiện đang bị khóa, không thể thực hiện giao dịch.',
